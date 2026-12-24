@@ -2,7 +2,7 @@
 
 A phone app that keeps all your bank and e-wallet receive QRs in one place. Open it, swipe to the bank you want, and let the other person scan.
 
-**[Download the Android app (APK)](https://github.com/0buloy/QR-ko/releases/latest/download/QR-ko.apk)**. It needs Android 8 or later. When Android asks, allow your browser to install apps.
+**[Download the Android app (APK)](https://github.com/0buloy/QR-ko/raw/main/download/QR-ko.apk)**. It needs Android 8 or later. When Android asks, allow your browser to install apps.
 
 - **Add** a QR from a screenshot or photo. The app reads the QR and fills in the bank for you.
 - **Swipe** through the overlapping QR cards on the home screen, or tap a bank's tile to jump to it. The whole screen takes the colour of the bank in front.
@@ -39,7 +39,7 @@ Needs JDK 21 and the Android SDK (easiest with [Android Studio](https://develope
 npm run android:apk
 ```
 
-The app is then at `android/app/build/outputs/apk/release/app-release.apk`. It is a release build, which runs faster than a debug one, signed with your computer's debug key. An update only installs over an app signed with the same key. The downloads are signed with one key that is not in this repository. To make an update that installs over them, put that key at `~/.android/debug.keystore` before you build, raise `versionCode` and `versionName` in `android/app/build.gradle`, and add the APK to a new GitHub release as `QR-ko.apk`. The download link always gives the newest release.
+The app is then at `android/app/build/outputs/apk/release/app-release.apk`. It is a release build, which runs faster than a debug one, signed with your computer's debug key. An update only installs over an app signed with the same key. The app people download is `download/QR-ko.apk`, signed with a key that is not in this repository. To make an update that installs over it, put that key at `~/.android/debug.keystore` before you build, raise `versionCode` and `versionName` in `android/app/build.gradle`, and replace that file with the new APK. The download link stays the same.
 
 ## iPhone
 
