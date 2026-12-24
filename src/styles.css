@@ -150,13 +150,35 @@ ion-modal {
   will-change: opacity;
 }
 
+/* Both shades are always there, and one fades into the other when the light changes. */
 .backdrop-shade {
-  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.78));
-  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.45s;
+  will-change: opacity;
 }
 
-.ion-palette-dark .backdrop-shade {
+.shade-light {
+  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.78));
+}
+
+.shade-dark {
   background: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0.6));
+}
+
+:root:not(.ion-palette-dark) .shade-light,
+.ion-palette-dark .shade-dark {
+  opacity: 1;
+}
+
+/* The light or dark that spreads out from the bulb. See theme.ts. */
+.spread {
+  position: absolute;
+  top: -128px;
+  left: -128px;
+  width: 256px;
+  height: 256px;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
 .coloured,
@@ -168,6 +190,12 @@ ion-modal {
 .ion-palette-dark .coloured,
 .ion-palette-dark .on-backdrop > ion-tab-bar {
   --material: rgb(0 0 0 / 0.42);
+}
+
+/* Ionic fades these when the title changes size. Fading their colour as well would draw
+   them again on every frame when the light changes. */
+.coloured ion-header :is(ion-title, ion-buttons) {
+  transition-property: opacity !important;
 }
 
 /* The page ends at the bars instead of showing through them. */
@@ -200,9 +228,16 @@ ion-modal {
 }
 
 @media (prefers-contrast: more) {
-  .backdrop-shade,
-  .ion-palette-dark .backdrop-shade {
-    background: var(--ion-background-color);
+  .shade-light {
+    background: #f2f2f7;
+  }
+
+  .shade-dark {
+    background: #000;
+  }
+
+  .spread {
+    display: none;
   }
 
   .on-backdrop > ion-tab-bar,
@@ -232,6 +267,11 @@ ion-modal {
 
 .ion-palette-dark .cord {
   color: rgb(255 255 255 / 0.6);
+}
+
+/* Each part is a finished picture that only moves. */
+.cord :is(svg, button, .bulb, .cord-glow) {
+  will-change: transform;
 }
 
 .cord svg {
@@ -436,19 +476,16 @@ ion-modal {
   overflow: hidden;
   border-radius: 1.75rem;
   background-image: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0.2));
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.25);
+  /* The line keeps a card's edge visible on its own bank's colour. It is the same in light
+     and dark mode, so that the QRs are not drawn again when the light changes. */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 0.5rem 1.5rem rgb(0 0 0 / 0.3);
   overflow-wrap: anywhere;
 }
 
 .card {
   padding: 1rem 0.875rem;
-}
-
-/* Keeps a card's edge visible on its own bank's colour. */
-.ion-palette-dark :is(.card, .pass) {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.16),
-    0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
 }
 
 .ion-palette-dark .mark {

@@ -11,7 +11,7 @@ export interface Painter {
 /**
  * The home screen's colour, behind everything on it. Each card has a layer in its
  * bank's colour, faded in over the one before. Only their opacity changes during a
- * swipe, which a phone can do without drawing anything again.
+ * swipe or when the light changes, which a phone can do without drawing anything again.
  */
 export const Backdrop = memo(function Backdrop({
   qrs,
@@ -38,7 +38,8 @@ export const Backdrop = memo(function Backdrop({
       {qrs.map((qr) => (
         <i key={qr.id} style={{ backgroundColor: `rgb(${backdrop(qrProvider(qr)).join(' ')})` }} />
       ))}
-      <div className="backdrop-shade" />
+      <div className="backdrop-shade shade-light" />
+      <div className="backdrop-shade shade-dark" />
     </div>
   );
 });

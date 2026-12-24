@@ -7,6 +7,8 @@ import { isDark, onTheme } from './lib/theme';
 export interface PetHandle {
   /** Jumps and stays up while the cards under him move, then lands. */
   lift(up: boolean): void;
+  /** Whether he is on his feet, rather than flying or pulling the light switch. */
+  walking(): boolean;
 }
 
 /**
@@ -35,7 +37,10 @@ export const Pet = memo(function Pet({
   }, []);
   useEffect(() => life.current?.show(active), [active]);
   useEffect(() => life.current?.look(), [view]);
-  useImperativeHandle(ref, () => ({ lift: (up) => life.current?.lift(up) }));
+  useImperativeHandle(ref, () => ({
+    lift: (up) => life.current?.lift(up),
+    walking: () => life.current?.walking() ?? false,
+  }));
 
   return (
     <div ref={sky} className="sky">
@@ -731,6 +736,7 @@ function live(sky: HTMLElement) {
         () => {}, // another jump took over
       );
     },
+    walking: () => awake && doing === 'walk',
     look() {
       lookIn = 0;
       nap();

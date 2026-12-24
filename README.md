@@ -47,8 +47,8 @@ Host the `dist/` folder on any HTTPS site, open it in Safari, then choose Share 
 
 - **Mark and colours:** `src/lib/brand.ts`. The mark is a QR corner whose loose square makes it a Q. If you change it, change `assets/icon.svg`, the PNGs in `public/` and `android/app/src/main/res/drawable/ic_launcher_foreground.xml` too.
 - **Home screen colour:** `src/lib/backdrop.ts` turns a bank's colour into the background, always at the same lightness, so text stays readable on any bank. `npm test` checks the contrast for every bank.
-- **Smooth swiping:** while cards move, only `transform` and `opacity` may change, so that the phone moves finished pictures instead of drawing new ones. The background (`src/Backdrop.tsx`) is one layer of colour for each card, faded in and out. Avoid blurs, filters and animated colours on the home screen.
-- **Light and dark:** `src/lib/theme.ts` sets the class `ion-palette-dark`. Use that in styles, not `prefers-color-scheme`.
+- **Smooth movement:** while cards move or the light changes, only `transform` and `opacity` may change, so that the phone moves finished pictures instead of drawing new ones. The background (`src/Backdrop.tsx`) is one layer of colour for each card, faded in and out. Avoid blurs, filters and animated colours on the home screen.
+- **Light and dark:** `src/lib/theme.ts` sets the class `ion-palette-dark` and spreads the light out from the bulb. That is one small picture, stretched and faded, over two shades that are always there. The cards look the same in both modes, so the QRs are not drawn again. Use that in styles, not `prefers-color-scheme`.
 - **Ace:** `src/lib/ace.ts` draws him and `src/Pet.tsx` decides what he does. Nothing of his runs while cards move, on other screens, or once he sleeps. He dozes off after 45 seconds without a touch.
 - **Download styles:** `src/lib/template.ts`. Add one by writing a drawing function and listing it in `STYLES`.
 - **Counter sign:** `src/lib/sign.ts`.

@@ -37,6 +37,7 @@ import { Logo, Mark, Picture, Screen } from '../components';
 import { LightSwitch } from '../LightSwitch';
 import { calm, copyOnTop, moveFrom, slideIn } from '../lib/motion';
 import { deleteQr, qrProvider, qrTitle, type SavedQr } from '../lib/store';
+import { onTheme } from '../lib/theme';
 import { Pet, type PetHandle } from '../Pet';
 import { Deck } from './Deck';
 import { Stack } from './Stack';
@@ -108,6 +109,9 @@ export const Home = memo(function Home({ qrs, reload, open, settled, backdrop }:
     pet.current?.lift(true);
     if (!held) landing.current = setTimeout(() => pet.current?.lift(false), REST_MS);
   }, []);
+
+  // The light going on or off makes him jump, which leaves every frame to the light.
+  useEffect(() => onTheme(() => void (pet.current?.walking() && lift(false))), [lift]);
 
   useLayoutEffect(() => paint(deck.current?.activeIndex ?? 0, 300), [paint, qrs]);
 
