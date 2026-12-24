@@ -28,14 +28,16 @@ export function Editor({ existing, onChanged }: Props) {
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    event.target.value = ''; // lets the same file be picked again
     if (!file) return;
     setReading(true);
     setError('');
     setBankNote('');
     try {
-      const found = await decodeQr(file);
-      setImage(file);
+      // Android may allow a picked file to be read only once, so copy it into
+      // memory first and use only the copy from here on.
+      const copy = new Blob([await file.arrayBuffer()], { type: file.type });
+      const found = await decodeQr(copy);
+      setImage(copy);
       setContent(found);
       // An old expiry date belongs to the old picture.
       setExpiresOn('');
@@ -49,7 +51,7 @@ export function Editor({ existing, onChanged }: Props) {
         );
       }
     } catch {
-      setError('That file could not be opened as a picture. Choose a PNG or JPG.');
+      setError('That file could not be opened as a picture. Choose a PNG or JPG saved on your phone.');
     } finally {
       setReading(false);
     }
@@ -74,9 +76,14 @@ export function Editor({ existing, onChanged }: Props) {
     };
     try {
       await saveQr(qr);
-    } catch {
+    } catch (e) {
+      const reason = e instanceof Error ? e.name : 'Unknown';
       setSaving(false);
-      setError('This QR could not be saved. Your phone may be low on storage.');
+      setError(
+        reason === 'QuotaExceededError'
+          ? 'This QR could not be saved because your phone is low on storage. Free up some space, then try again.'
+          : `This QR could not be saved (${reason}). Choose the picture again, then save.`,
+      );
       return;
     }
     await onChanged();
@@ -94,6 +101,8 @@ export function Editor({ existing, onChanged }: Props) {
             type="file"
             accept="image/*"
             onChange={pick}
+            // Lets the same file be picked twice in a row.
+            onClick={(e) => (e.currentTarget.value = '')}
             disabled={reading}
             className="visually-hidden"
           />

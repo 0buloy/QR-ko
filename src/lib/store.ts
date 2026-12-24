@@ -18,8 +18,20 @@ export interface SavedQr {
   imageAt: number;
 }
 
+/**
+ * The picture is stored as plain bytes. A stored Blob can stay linked to the
+ * file it came from and become unreadable later.
+ */
+type StoredQr = Omit<SavedQr, 'image'> & { image: { bytes: ArrayBuffer; type: string } | Blob };
+
 interface Schema extends DBSchema {
-  qrs: { key: string; value: SavedQr };
+  qrs: { key: string; value: StoredQr };
+}
+
+function fromStored(qr: StoredQr): SavedQr {
+  const { image } = qr;
+  // Version 1.0 stored Blobs.
+  return { ...qr, image: image instanceof Blob ? image : new Blob([image.bytes], { type: image.type }) };
 }
 
 const db = openDB<Schema>('qr-ko', 1, {
@@ -28,11 +40,12 @@ const db = openDB<Schema>('qr-ko', 1, {
 
 export async function listQrs(): Promise<SavedQr[]> {
   const all = await (await db).getAll('qrs');
-  return all.sort((a, b) => a.createdAt - b.createdAt);
+  return all.map(fromStored).sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export async function saveQr(qr: SavedQr): Promise<void> {
-  await (await db).put('qrs', qr);
+  const image = { bytes: await qr.image.arrayBuffer(), type: qr.image.type };
+  await (await db).put('qrs', { ...qr, image });
   // Ask the browser not to clear the saved QRs when the phone is low on space.
   void navigator.storage?.persist?.();
 }
