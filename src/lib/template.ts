@@ -1,152 +1,227 @@
-import QRCode from 'qrcode';
-import type { Provider } from './providers';
+/** The styles a single QR can be downloaded in. */
+import { INK, SUN } from './brand';
+import {
+  BODY,
+  drawAwning,
+  drawBanderitas,
+  drawBankFill,
+  drawBrand,
+  drawQrPanel,
+  drawText,
+  drawTile,
+  roundedRect,
+  tint,
+  type Ctx,
+  type QrArt,
+} from './draw';
 
-export interface TemplateData {
-  provider: Provider;
-  label: string;
-  /** Raw QR content, or null to use the uploaded picture instead. */
-  content: Uint8Array | null;
-  image: Blob;
-  /** Account name and amount, when the QR carries them. */
-  name?: string;
-  amount?: string;
+export const WIDTH = 1080;
+export const HEIGHT = 1520;
+const EDGE = 90;
+const INNER = WIDTH - EDGE * 2;
+const HOW = 'Scan with your bank or e-wallet app';
+
+interface Row {
+  height: number;
+  draw: (y: number) => void;
 }
 
-const WIDTH = 1080;
-const HEIGHT = 1520;
-const PANEL = 900;
-const FONT = "-apple-system, 'Inter Variable', sans-serif";
-
-/** Sets the largest font, up to `size`, that fits the text on one line. */
-function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number) {
-  let px = size;
-  do ctx.font = `${weight} ${px}px ${FONT}`;
-  while (ctx.measureText(text).width > PANEL && (px -= 2) > 20);
-}
-
-function drawQr(ctx: CanvasRenderingContext2D, content: Uint8Array, x: number, y: number) {
-  const { modules } = QRCode.create([{ data: content, mode: 'byte' }], {
-    errorCorrectionLevel: 'M',
-  });
-  // Whole pixels per square keep the edges sharp. Eight spare squares leave the
-  // blank border that scanners need.
-  const square = Math.floor(PANEL / (modules.size + 8));
-  const inset = Math.floor((PANEL - square * modules.size) / 2);
-  ctx.fillStyle = '#000';
-  for (let row = 0; row < modules.size; row++) {
-    for (let col = 0; col < modules.size; col++) {
-      if (modules.get(row, col)) {
-        ctx.fillRect(x + inset + col * square, y + inset + row * square, square, square);
-      }
-    }
-  }
-}
-
-/** The app's own mark: three QR corners and a coin. */
-function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
-  const box = size * 0.44;
-  const far = size - box;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = size * 0.1;
-  for (const [dx, dy] of [
-    [0, 0],
-    [far, 0],
-    [0, far],
-  ]) {
-    ctx.strokeRect(
-      x + dx + ctx.lineWidth / 2,
-      y + dy + ctx.lineWidth / 2,
-      box - ctx.lineWidth,
-      box - ctx.lineWidth,
-    );
-  }
-  ctx.fillStyle = '#F6B40E';
-  ctx.beginPath();
-  ctx.arc(x + far + box / 2, y + far + box / 2, box / 2, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-/** Draws a QR in QR ko's own design, ready to save, send or print. Returns a PNG in base64. */
-export async function renderTemplate(data: TemplateData): Promise<string> {
-  const { provider } = data;
-  // A canvas falls back to another font unless this one is loaded first. The font
-  // comes in parts, so name the characters needed.
-  const letters = `${provider.name}${data.label}${data.name ?? ''}₱`;
-  await Promise.all(
-    [400, 600, 800].map((w) => document.fonts.load(`${w} 48px 'Inter Variable'`, letters)),
-  );
-
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = provider.color;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  const line = (text: string, weight: number, size: number, height: number) => ({
-    height,
-    draw(y: number) {
-      ctx.fillStyle = provider.on;
-      fitFont(ctx, text, weight, size);
-      ctx.fillText(text, WIDTH / 2, y + height / 2);
-    },
-  });
-
-  const picture = data.content ? null : await createImageBitmap(data.image);
-  const rows = [
-    line(provider.name, 800, 88, 104),
-    ...(data.label ? [line(data.label, 400, 44, 60)] : []),
-    { height: 32, draw() {} },
-    {
-      height: PANEL,
-      draw(y: number) {
-        const x = (WIDTH - PANEL) / 2;
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x, y, PANEL, PANEL, 48);
-        ctx.fillStyle = '#fff';
-        ctx.fill();
-        ctx.clip();
-        if (data.content) {
-          drawQr(ctx, data.content, x, Math.round(y));
-        } else if (picture) {
-          const scale = Math.min(PANEL / picture.width, PANEL / picture.height);
-          const [w, h] = [picture.width * scale, picture.height * scale];
-          ctx.drawImage(picture, x + (PANEL - w) / 2, y + (PANEL - h) / 2, w, h);
-        }
-        ctx.restore();
-      },
-    },
-    { height: 24, draw() {} },
-    ...(data.name ? [line(data.name, 600, 46, 60)] : []),
-    ...(data.amount ? [line(`₱${data.amount}`, 800, 60, 76)] : []),
-    line('Scan with your bank or e-wallet app', 400, 34, 50),
-  ];
-
-  const footer = 84;
-  let y = (HEIGHT - footer - rows.reduce((sum, row) => sum + row.height, 0)) / 2 + 8;
-  for (const row of rows) {
+/** Stacks rows from top to bottom, centred in the space between two heights. */
+function stack(rows: (Row | false)[], from: number, to: number) {
+  const shown = rows.filter((row) => row !== false);
+  let y = from + (to - from - shown.reduce((sum, row) => sum + row.height, 0)) / 2;
+  for (const row of shown) {
     row.draw(y);
     y += row.height;
   }
-  picture?.close();
-
-  ctx.font = `600 32px ${FONT}`;
-  const text = 'QR ko';
-  const left = (WIDTH - (36 + 14 + ctx.measureText(text).width)) / 2;
-  drawLogo(ctx, left, HEIGHT - footer + 4, 36, provider.on);
-  ctx.fillStyle = provider.on;
-  ctx.textAlign = 'left';
-  ctx.fillText(text, left + 50, HEIGHT - footer + 23);
-
-  // Not toBlob: it waits for the device to be idle, which can take many seconds.
-  return canvas.toDataURL('image/png').split(',')[1];
 }
 
+const gap = (height: number): Row => ({ height, draw() {} });
+
+/** Account name on the left and amount on the right, as on a receipt. */
+function details(ctx: Ctx, art: QrArt, color: string): Row | false {
+  if (!art.name && !art.amount) return false;
+  return {
+    height: 76,
+    draw(y) {
+      const amount = art.amount
+        ? drawText(ctx, `₱${art.amount}`, {
+            x: art.name ? WIDTH - EDGE : EDGE,
+            y: y + 38,
+            size: 60,
+            max: INNER * 0.5,
+            color,
+            weight: 800,
+            align: art.name ? 'right' : 'left',
+          }) + 40
+        : 0;
+      if (art.name) {
+        drawText(ctx, art.name, { x: EDGE, y: y + 38, size: 48, max: INNER - amount, color, weight: 600 });
+      }
+    },
+  };
+}
+
+function bank(ctx: Ctx, art: QrArt) {
+  const { provider } = art;
+  drawBankFill(ctx, WIDTH, HEIGHT, provider);
+  const line = (value: string, size: number, height: number, weight: 400 | 600 | 800): Row => ({
+    height,
+    draw: (y) =>
+      void drawText(ctx, value, { x: EDGE, y: y + height / 2, size, max: INNER, color: provider.on, weight }),
+  });
+  stack(
+    [
+      line(provider.name, 104, 116, 800),
+      art.label !== '' && line(art.label, 46, 62, 400),
+      gap(36),
+      { height: INNER, draw: (y) => drawQrPanel(ctx, art, EDGE, y, INNER, 56) },
+      gap(32),
+      details(ctx, art, provider.on),
+      line(HOW, 36, 54, 400),
+    ],
+    30,
+    HEIGHT - 110,
+  );
+  drawBrand(ctx, WIDTH / 2, HEIGHT - 76, 44, provider.on);
+}
+
+function clean(ctx: Ctx, art: QrArt) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const tile = 132;
+  stack(
+    [
+      {
+        height: tile,
+        draw(y) {
+          const x = EDGE + tile + 36;
+          const max = WIDTH - EDGE - x;
+          drawTile(ctx, EDGE, y, tile, art.provider);
+          const middle = art.label ? y + 40 : y + tile / 2;
+          drawText(ctx, art.provider.name, { x, y: middle, size: 76, max, color: INK, weight: 800 });
+          if (art.label) drawText(ctx, art.label, { x, y: y + 104, size: 44, max, color: INK });
+        },
+      },
+      gap(76),
+      {
+        // Set wider, so the QR's squares line up with the text and not its blank border.
+        height: INNER,
+        draw: (y) => drawQrPanel(ctx, art, EDGE - 72, y - 72, INNER + 144, 0),
+      },
+      gap(76),
+      details(ctx, art, INK),
+      { height: 54, draw: (y) => void drawText(ctx, HOW, { x: EDGE, y: y + 27, size: 36, max: INNER, color: INK }) },
+    ],
+    40,
+    HEIGHT - 110,
+  );
+  drawBrand(ctx, WIDTH / 2, HEIGHT - 76, 44, INK);
+}
+
+function store(ctx: Ctx, art: QrArt) {
+  const { provider } = art;
+  const counter = 1300;
+  ctx.fillStyle = tint(provider.color, 0.84);
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // The counter the QR stands on.
+  ctx.fillStyle = provider.color;
+  ctx.fillRect(0, counter, WIDTH, HEIGHT - counter);
+  ctx.fillStyle = 'rgb(255 255 255 / 0.18)';
+  ctx.fillRect(0, counter, WIDTH, 16);
+
+  drawAwning(ctx, WIDTH, 214, [provider.color, '#FFFFFF'], 9);
+  drawText(ctx, 'Scan to pay', {
+    x: WIDTH / 2, y: 304, size: 124, max: INNER, color: INK, display: true, align: 'center',
+  });
+
+  // The standee, in front of the counter.
+  const size = 800;
+  const [x, y] = [(WIDTH - size) / 2, 412];
+  const foot = 116;
+  roundedRect(ctx, x - 24 + 14, y - 24 + 18, size + 48, size + 48 + foot, 48);
+  ctx.fillStyle = 'rgb(0 0 0 / 0.16)';
+  ctx.fill();
+  roundedRect(ctx, x - 24, y - 24, size + 48, size + 48 + foot, 48);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  drawQrPanel(ctx, art, x, y, size, 0);
+  drawTile(ctx, x + 24, y + size - 2, 92, provider);
+  const left = x + 24 + 92 + 26;
+  const amount = art.amount
+    ? drawText(ctx, `₱${art.amount}`, {
+        x: x + size - 24, y: y + size + 44, size: 56, max: 300, color: INK, weight: 800, align: 'right',
+      }) + 24
+    : 0;
+  const max = x + size - 24 - left - amount;
+  drawText(ctx, provider.name, { x: left, y: y + size + (art.name ? 22 : 44), size: 50, max, color: INK, weight: 800 });
+  if (art.name) drawText(ctx, art.name, { x: left, y: y + size + 70, size: 36, max, color: INK });
+
+  if (art.label) {
+    drawText(ctx, art.label, {
+      x: WIDTH / 2, y: 1408, size: 44, max: INNER, color: provider.on, weight: 600, align: 'center',
+    });
+  }
+  drawBrand(ctx, WIDTH / 2, art.label ? 1468 : 1444, 40, provider.on);
+}
+
+function fiesta(ctx: Ctx, art: QrArt) {
+  const { provider } = art;
+  ctx.fillStyle = SUN;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawBanderitas(ctx, WIDTH, 92);
+
+  const size = 790;
+  const x = (WIDTH - size) / 2;
+  stack(
+    [
+      {
+        height: 150,
+        draw: (y) =>
+          void drawText(ctx, 'Scan to pay', {
+            x: WIDTH / 2, y: y + 70, size: 136, max: size, color: INK, display: true, align: 'center',
+          }),
+      },
+      { height: size, draw: (y) => drawQrPanel(ctx, art, x, y, size, 56) },
+      gap(28),
+      {
+        height: 96,
+        draw(y) {
+          const pill = `${provider.name}${art.label ? `, ${art.label}` : ''}`;
+          ctx.font = `600 48px ${BODY}`;
+          const w = Math.min(size, ctx.measureText(pill).width + 88);
+          roundedRect(ctx, (WIDTH - w) / 2, y, w, 96, 48);
+          ctx.fillStyle = provider.color;
+          ctx.fill();
+          drawText(ctx, pill, {
+            x: WIDTH / 2, y: y + 50, size: 48, max: w - 80, color: provider.on, weight: 600, align: 'center',
+          });
+        },
+      },
+      (art.name || art.amount) !== undefined && {
+        height: 84,
+        draw: (y) =>
+          void drawText(ctx, [art.name, art.amount && `₱${art.amount}`].filter(Boolean).join('  '), {
+            x: WIDTH / 2, y: y + 50, size: 48, max: size, color: INK, weight: 800, align: 'center',
+          }),
+      },
+    ],
+    262,
+    HEIGHT - 110,
+  );
+  drawBrand(ctx, WIDTH / 2, HEIGHT - 70, 44, INK);
+}
+
+export const STYLES = [
+  { id: 'bank', name: 'Bank', draw: bank },
+  { id: 'clean', name: 'Clean', draw: clean },
+  { id: 'store', name: 'Store', draw: store },
+  { id: 'fiesta', name: 'Fiesta', draw: fiesta },
+];
+
 /** For example "QR-ko-GCash-Personal.png". */
-export function templateFileName(provider: Provider, label: string): string {
+export function pictureFileName({ provider, label }: QrArt): string {
   const slug = (text: string) =>
     text
       .normalize('NFD')

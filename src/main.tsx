@@ -1,4 +1,6 @@
 import '@fontsource-variable/inter';
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/lilita-one/latin-ext-400.css';
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
 import '@ionic/react/css/structure.css';

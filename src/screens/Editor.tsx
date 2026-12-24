@@ -13,8 +13,9 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
+  useIonActionSheet,
 } from '@ionic/react';
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { Notice, Picture } from '../components';
 import { decodeQr } from '../lib/decode';
 import { PROVIDERS, RULE_TEXT, getProvider, providerByBankCode } from '../lib/providers';
@@ -30,12 +31,44 @@ interface Props {
 }
 
 export function Editor({ target, presentingElement, onClose, onSaved }: Props) {
+  const modal = useRef<HTMLIonModalElement>(null);
+  /** Whether closing now would lose something. */
+  const unsaved = useRef(false);
+  const [ask] = useIonActionSheet();
+
+  // Runs for Cancel, a swipe down and Android's Back button alike.
+  const mayClose = async () => {
+    if (!unsaved.current) return true;
+    return new Promise<boolean>((resolve) => {
+      void ask({
+        header: target === 'new' ? 'Discard this QR?' : 'Discard your changes?',
+        buttons: [
+          { text: target === 'new' ? 'Discard QR' : 'Discard changes', role: 'destructive' },
+          { text: 'Keep editing', role: 'cancel' },
+        ],
+        onDidDismiss: (e) => {
+          const discard = e.detail.role === 'destructive';
+          // Closing the sheet checks again, and should not ask twice.
+          if (discard) unsaved.current = false;
+          resolve(discard);
+        },
+      });
+    });
+  };
+
   return (
-    <IonModal isOpen={target !== null} presentingElement={presentingElement} onDidDismiss={onClose}>
+    <IonModal
+      ref={modal}
+      isOpen={target !== null}
+      presentingElement={presentingElement}
+      canDismiss={mayClose}
+      onDidDismiss={onClose}
+    >
       {target && (
         <Form
           existing={target === 'new' ? undefined : target}
-          onClose={onClose}
+          unsaved={unsaved}
+          onClose={() => void modal.current?.dismiss()}
           onSaved={onSaved}
         />
       )}
@@ -45,11 +78,12 @@ export function Editor({ target, presentingElement, onClose, onSaved }: Props) {
 
 interface FormProps {
   existing?: SavedQr;
+  unsaved: RefObject<boolean>;
   onClose: () => void;
   onSaved: (id: string) => Promise<void>;
 }
 
-function Form({ existing, onClose, onSaved }: FormProps) {
+function Form({ existing, unsaved, onClose, onSaved }: FormProps) {
   const [image, setImage] = useState<Blob | null>(existing?.image ?? null);
   const [content, setContent] = useState<Uint8Array | null>(existing?.content ?? null);
   const [providerId, setProviderId] = useState(existing?.providerId ?? '');
@@ -95,6 +129,19 @@ function Form({ existing, onClose, onSaved }: FormProps) {
     }
   }
 
+  const changed =
+    image !== (existing?.image ?? null) ||
+    providerId !== (existing?.providerId ?? '') ||
+    otherName !== (existing?.otherName ?? '') ||
+    label !== (existing?.label ?? '') ||
+    expiresOn !== (existing?.expiresOn ?? '');
+  useEffect(() => {
+    unsaved.current = changed;
+    return () => {
+      unsaved.current = false;
+    };
+  }, [unsaved, changed]);
+
   const complete =
     image !== null && providerId !== '' && (providerId !== 'other' || otherName.trim() !== '');
 
@@ -126,6 +173,7 @@ function Form({ existing, onClose, onSaved }: FormProps) {
       );
       return;
     }
+    unsaved.current = false;
     await onSaved(qr.id);
     onClose();
   }

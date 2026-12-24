@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
+import { OTHER, getProvider, type Provider } from './providers';
 
 export interface SavedQr {
   id: string;
@@ -16,6 +17,17 @@ export interface SavedQr {
   createdAt: number;
   /** When the picture was last replaced. */
   imageAt: number;
+}
+
+export function qrProvider(qr: Pick<SavedQr, 'providerId' | 'otherName'>): Provider {
+  if (qr.providerId !== 'other') return getProvider(qr.providerId);
+  return { ...OTHER, name: qr.otherName || OTHER.name };
+}
+
+/** For example "GCash (Personal)". */
+export function qrTitle(qr: SavedQr): string {
+  const { name } = qrProvider(qr);
+  return qr.label ? `${name} (${qr.label})` : name;
 }
 
 /**

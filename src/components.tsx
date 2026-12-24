@@ -10,20 +10,19 @@ import {
 import { alertCircle } from 'ionicons/icons';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { OTHER, getProvider, type Provider } from './lib/providers';
-import type { SavedQr } from './lib/store';
+import { MARK_PATH, MARK_SIZE } from './lib/brand';
+import type { Provider } from './lib/providers';
 
-export function qrProvider(qr: Pick<SavedQr, 'providerId' | 'otherName'>): Provider {
-  if (qr.providerId !== 'other') return getProvider(qr.providerId);
-  return { ...OTHER, name: qr.otherName || OTHER.name };
+/** QR ko's own mark, in the current text colour. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox={`0 0 ${MARK_SIZE} ${MARK_SIZE}`} aria-hidden="true">
+      <path d={MARK_PATH} fill="currentColor" />
+    </svg>
+  );
 }
 
-/** For example "GCash (Personal)". */
-export function qrTitle(qr: SavedQr): string {
-  const { name } = qrProvider(qr);
-  return qr.label ? `${name} (${qr.label})` : name;
-}
-
+/** The square tile with a bank's short name. */
 export function Mark({ provider }: { provider: Provider }) {
   return (
     <span

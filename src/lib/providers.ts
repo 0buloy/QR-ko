@@ -166,6 +166,13 @@ export const RULE_TEXT: Record<ExpiryRule, string> = {
   unavailable: 'Receiving unavailable',
 };
 
+/** Shown for a provider that has no note of its own. */
+export const RULE_DETAIL: Record<ExpiryRule, string> = {
+  never: 'It says its receive QR does not expire.',
+  unknown: 'No expiry period turned up on its public pages.',
+  unavailable: 'It says receiving by QR is not available.',
+};
+
 export function getProvider(id: string): Provider {
   return PROVIDERS.find((p) => p.id === id) ?? OTHER;
 }

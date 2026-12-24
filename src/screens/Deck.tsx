@@ -4,12 +4,12 @@ import { EffectCards } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import 'swiper/css';
 import 'swiper/css/effect-cards';
-import { Picture, SharpQr, qrProvider, qrTitle } from '../components';
+import { Logo, Picture, SharpQr } from '../components';
 import { expiryState } from '../lib/expiry';
 import { parseQrPh } from '../lib/qrph';
-import type { SavedQr } from '../lib/store';
+import { qrProvider, qrTitle, type SavedQr } from '../lib/store';
 
-/** One QR, laid out like the standee on a shop counter. */
+/** One QR, laid out like a pass in Apple Wallet. */
 function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
   const provider = qrProvider(qr);
   const info = useMemo(() => (qr.content ? parseQrPh(qr.content) : null), [qr.content]);
@@ -18,8 +18,9 @@ function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
     <article
       className={leaving ? 'card card-leaving' : 'card'}
       aria-label={qrTitle(qr)}
-      style={{ background: provider.color, color: provider.on }}
+      style={{ backgroundColor: provider.color, color: provider.on }}
     >
+      <Logo className="card-logo" />
       <h2>{provider.name}</h2>
       <p className="card-label">{qr.label || 'Scan to pay me'}</p>
       <div className="card-qr">
@@ -29,8 +30,12 @@ function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
           <Picture image={qr.image} alt={`Your ${qrTitle(qr)} QR`} />
         )}
       </div>
-      {info?.name && <p className="card-name">{info.name}</p>}
-      {info?.amount && <p className="card-amount">₱{info.amount}</p>}
+      {(info?.name || info?.amount) && (
+        <div className="card-foot">
+          {info.name && <p className="card-name">{info.name}</p>}
+          {info.amount && <p className="card-amount">₱{info.amount}</p>}
+        </div>
+      )}
       {expiry.level !== 'none' && (
         <p className={`card-expiry card-expiry-${expiry.level}`}>
           {expiry.level === 'expired' ? 'Expired. Get a new one, then tap Change.' : expiry.text}
@@ -39,6 +44,9 @@ function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
     </article>
   );
 }
+
+/** The phone's Reduce Motion setting. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Props {
   qrs: SavedQr[];
@@ -73,8 +81,8 @@ export function Deck({ qrs, current, leaving, deck, onMove }: Props) {
         <Swiper
           modules={[EffectCards]}
           effect="cards"
-          cardsEffect={{ perSlideOffset: 9, perSlideRotate: 3, slideShadows: false }}
-          speed={420}
+          cardsEffect={{ perSlideOffset: 9, perSlideRotate: 3, rotate: !calm, slideShadows: false }}
+          speed={calm ? 200 : 420}
           resizeObserver={false}
           updateOnWindowResize={false}
           initialSlide={qrs.indexOf(current)}

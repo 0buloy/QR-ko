@@ -4,15 +4,16 @@ A phone app that keeps all your bank and e-wallet receive QRs in one place. Open
 
 - **Add** a QR from a screenshot or photo. The app reads the QR and fills in the bank for you.
 - **Swipe** through the overlapping QR cards on the home screen, or tap a bank's tile to jump to it.
-- **Download** a QR as a picture in QR ko's own design, ready to send or print. On Android it goes to the gallery, in an album called QR ko.
+- **Download** a QR as a picture in one of four styles: Bank, Clean, Store or Fiesta. On Android it goes to the gallery, in an album called QR ko.
+- **Counter sign** puts up to four QRs on one print-size page (A4, short bond or A5), with your own heading. It is in the Download sheet.
 - **Original** shows the picture you uploaded.
 - **Change** the picture, bank, name or expiry date at any time.
 - **Delete** a QR you no longer use.
-- The **Banks** tab lists 21 common Philippine banks and e-wallets and what each says about expiry.
+- The **Banks** tab lists 21 common Philippine banks and e-wallets, with search, and what each says about expiry.
 
 QRs are stored only in the app on your phone. The app has no account, server or tracking, and works offline. Android's own backup may include the app's data if you have it turned on.
 
-It has an iOS look on every phone, built with [Ionic](https://ionicframework.com), React and [Swiper](https://swiperjs.com), and [Capacitor](https://capacitorjs.com) turns it into an Android app.
+It has an iOS look on every phone and follows Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/). It is built with [Ionic](https://ionicframework.com), React and [Swiper](https://swiperjs.com), and [Capacitor](https://capacitorjs.com) turns it into an Android app.
 
 ## Run it
 
@@ -39,9 +40,13 @@ The app is then at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 Host the `dist/` folder on any HTTPS site, open it in Safari, then choose Share and **Add to Home Screen**. It works offline after the first visit.
 
-## The download design
+## Design
 
-`src/lib/template.ts` draws the picture. The QR in it is redrawn from the original's content, so it scans the same.
+- **Mark and colours:** `src/lib/brand.ts`. The mark is a QR corner whose loose square makes it a Q. If you change it, change `assets/icon.svg`, the PNGs in `public/` and `android/app/src/main/res/drawable/ic_launcher_foreground.xml` too.
+- **Download styles:** `src/lib/template.ts`. Add one by writing a drawing function and listing it in `STYLES`.
+- **Counter sign:** `src/lib/sign.ts`.
+
+QRs are redrawn from the original's content, so they scan the same. A QR the app could not read is shown as the picture you uploaded.
 
 ## Updating the bank list
 

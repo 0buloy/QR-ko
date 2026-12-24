@@ -8,7 +8,6 @@ import {
   IonIcon,
   IonModal,
   IonTitle,
-  IonToast,
   IonToolbar,
 } from '@ionic/react';
 import {
@@ -20,12 +19,10 @@ import {
 } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
 import type { Swiper as SwiperDeck } from 'swiper';
-import { Mark, Picture, Screen, qrProvider, qrTitle } from '../components';
-import { parseQrPh } from '../lib/qrph';
-import { saveImage } from '../lib/saveImage';
-import { deleteQr, type SavedQr } from '../lib/store';
-import { renderTemplate, templateFileName } from '../lib/template';
+import { Logo, Mark, Picture, Screen } from '../components';
+import { deleteQr, qrProvider, qrTitle, type SavedQr } from '../lib/store';
 import { Deck } from './Deck';
+import { Download } from './Download';
 import { Editor } from './Editor';
 
 /** How long a deleted card takes to fly off. Matches .card-leaving in styles.css. */
@@ -46,8 +43,7 @@ export function Home({ qrs, reload }: Props) {
   const [deleting, setDeleting] = useState<SavedQr | null>(null);
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState('');
-  const [saved, setSaved] = useState('');
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<SavedQr | null>(null);
   /** A card to move to once it is in the deck, after adding it. */
   const [target, setTarget] = useState('');
 
@@ -89,27 +85,6 @@ export function Home({ qrs, reload }: Props) {
     }
   }
 
-  async function download(qr: SavedQr) {
-    const provider = qrProvider(qr);
-    const info = qr.content ? parseQrPh(qr.content) : null;
-    setDownloading(true);
-    try {
-      const picture = await renderTemplate({
-        provider,
-        label: qr.label,
-        content: qr.content,
-        image: qr.image,
-        name: info?.name,
-        amount: info?.amount,
-      });
-      setSaved((await saveImage(picture, templateFileName(provider, qr.label))) ?? '');
-    } catch (e) {
-      setError(`This QR could not be downloaded. ${e instanceof Error ? e.message : ''}`.trim());
-    } finally {
-      setDownloading(false);
-    }
-  }
-
   return (
     <>
       <div ref={page} className="page-holder">
@@ -123,6 +98,13 @@ export function Home({ qrs, reload }: Props) {
         >
           {!current ? (
             <section className="empty">
+              <div className="empty-art" aria-hidden="true">
+                <span />
+                <span />
+                <span>
+                  <Logo />
+                </span>
+              </div>
               <h2>Add your first QR</h2>
               <ol>
                 <li>Open your bank or e-wallet app and go to its receive-money QR.</li>
@@ -165,7 +147,7 @@ export function Home({ qrs, reload }: Props) {
                   <IonIcon icon={createOutline} aria-hidden="true" />
                   Change
                 </button>
-                <button type="button" disabled={downloading} onClick={() => download(current)}>
+                <button type="button" onClick={() => setDownloading(current)}>
                   <IonIcon icon={downloadOutline} aria-hidden="true" />
                   Download
                 </button>
@@ -191,6 +173,13 @@ export function Home({ qrs, reload }: Props) {
           setTarget(id);
           await reload();
         }}
+      />
+
+      <Download
+        target={downloading}
+        qrs={qrs}
+        presentingElement={page.current ?? undefined}
+        onClose={() => setDownloading(null)}
       />
 
       <IonModal
@@ -228,15 +217,6 @@ export function Home({ qrs, reload }: Props) {
           { text: 'Cancel', role: 'cancel' },
         ]}
         onDidDismiss={() => setDeleting(null)}
-      />
-
-      <IonToast
-        isOpen={saved !== ''}
-        message={saved}
-        duration={2500}
-        position="top"
-        icon={downloadOutline}
-        onDidDismiss={() => setSaved('')}
       />
 
       <IonAlert
