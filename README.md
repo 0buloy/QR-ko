@@ -3,7 +3,8 @@
 A phone app that keeps all your bank and e-wallet receive QRs in one place. Open it, swipe to the bank you want, and let the other person scan.
 
 - **Add** a QR from a screenshot or photo. The app reads the QR and fills in the bank for you.
-- **Swipe** through the overlapping QR cards on the home screen, or tap a bank's tile to jump to it.
+- **Swipe** through the overlapping QR cards on the home screen, or tap a bank's tile to jump to it. The whole screen takes the colour of the bank in front.
+- **All cards** shows every bank at once, stacked like Apple Wallet. Tap one to bring it to the front.
 - **Download** a QR as a picture in one of four styles: Bank, Clean, Store or Fiesta. On Android it goes to the gallery, in an album called QR ko.
 - **Counter sign** puts up to four QRs on one print-size page (A4, short bond or A5), with your own heading. It is in the Download sheet.
 - **Original** shows the picture you uploaded.
@@ -43,6 +44,7 @@ Host the `dist/` folder on any HTTPS site, open it in Safari, then choose Share 
 ## Design
 
 - **Mark and colours:** `src/lib/brand.ts`. The mark is a QR corner whose loose square makes it a Q. If you change it, change `assets/icon.svg`, the PNGs in `public/` and `android/app/src/main/res/drawable/ic_launcher_foreground.xml` too.
+- **Home screen colour:** `src/lib/backdrop.ts` turns a bank's colour into the background, always at the same lightness, so text stays readable on any bank. `npm test` checks the contrast for every bank.
 - **Download styles:** `src/lib/template.ts`. Add one by writing a drawing function and listing it in `STYLES`.
 - **Counter sign:** `src/lib/sign.ts`.
 

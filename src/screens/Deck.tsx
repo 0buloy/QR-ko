@@ -6,6 +6,7 @@ import 'swiper/css';
 import 'swiper/css/effect-cards';
 import { Logo, Picture, SharpQr } from '../components';
 import { expiryState } from '../lib/expiry';
+import { calm } from '../lib/motion';
 import { parseQrPh } from '../lib/qrph';
 import { qrProvider, qrTitle, type SavedQr } from '../lib/store';
 
@@ -45,9 +46,6 @@ function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
   );
 }
 
-/** The phone's Reduce Motion setting. */
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 interface Props {
   qrs: SavedQr[];
   current: SavedQr;
@@ -55,11 +53,15 @@ interface Props {
   leaving: string;
   deck: RefObject<SwiperDeck | null>;
   onMove: (index: number) => void;
+  /** Where the deck is, such as 1.5 between the second and third cards, and how
+      many milliseconds it will take to get there. */
+  onSlide: (position: number, ms: number) => void;
 }
 
 /** Overlapping cards you swipe through, one bank each. */
-export function Deck({ qrs, current, leaving, deck, onMove }: Props) {
+export function Deck({ qrs, current, leaving, deck, onMove, onSlide }: Props) {
   const holder = useRef<HTMLDivElement>(null);
+  const duration = useRef(0);
   const [visible, setVisible] = useState(false);
 
   // Swiper loses the cards' positions if it measures them while they are hidden,
@@ -88,6 +90,10 @@ export function Deck({ qrs, current, leaving, deck, onMove }: Props) {
           initialSlide={qrs.indexOf(current)}
           onSwiper={(swiper) => (deck.current = swiper)}
           onSlideChange={(swiper) => onMove(swiper.activeIndex)}
+          onSetTransition={(_, ms) => (duration.current = ms)}
+          onSetTranslate={({ progress, slides }) =>
+            onSlide((progress || 0) * (slides.length - 1), duration.current)
+          }
           role="group"
           aria-label="Your QRs"
         >

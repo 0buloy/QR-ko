@@ -39,17 +39,22 @@ export function Mark({ provider }: { provider: Provider }) {
 /** An iOS screen: a bar with the title, which shows large until you scroll. */
 export function Screen({
   title,
+  back,
   action,
+  className,
   children,
 }: {
   title: string;
+  back?: ReactNode;
   action?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <IonPage>
+    <IonPage className={className}>
       <IonHeader translucent>
         <IonToolbar>
+          {back && <IonButtons slot="start">{back}</IonButtons>}
           <IonTitle>{title}</IonTitle>
           {action && <IonButtons slot="end">{action}</IonButtons>}
         </IonToolbar>
