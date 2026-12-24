@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.qrko.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 6
-        versionName "1.4.0"
+        versionCode 7
+        versionName "1.5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,8 +24,11 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Runs faster than a debug build. The code is not shrunk: it is small, and
+            // Capacitor looks up plugins by name.
+            minifyEnabled false
+            // The key the app has always been signed with, so that updates still install.
+            signingConfig signingConfigs.debug
         }
     }
 }

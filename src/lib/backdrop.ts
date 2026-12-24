@@ -49,7 +49,3 @@ export function backdrop({ color, on }: Pick<Provider, 'color' | 'on'>): Rgb {
   const k = LIGHTNESS / L;
   return fromOklab(LIGHTNESS, a * k, b * k);
 }
-
-/** Part way from one colour to another, for following a swipe. */
-export const blend = (from: Rgb, to: Rgb, t: number): Rgb =>
-  from.map((v, i) => Math.round(v + (to[i] - v) * t)) as Rgb;

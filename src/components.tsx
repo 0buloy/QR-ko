@@ -9,7 +9,7 @@ import {
 } from '@ionic/react';
 import { alertCircle } from 'ionicons/icons';
 import QRCode from 'qrcode';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MARK_PATH, MARK_SIZE } from './lib/brand';
 import type { Provider } from './lib/providers';
 
@@ -55,7 +55,7 @@ export function Screen({
       <IonHeader translucent>
         <IonToolbar>
           {back && <IonButtons slot="start">{back}</IonButtons>}
-          <IonTitle>{title}</IonTitle>
+          <IonTitle className="small-title">{title}</IonTitle>
           {action && <IonButtons slot="end">{action}</IonButtons>}
         </IonToolbar>
       </IonHeader>
@@ -81,15 +81,18 @@ export function Notice({ level, children }: { level: 'warn' | 'bad'; children: R
 }
 
 /** Redraws a QR from its exact content, so it stays sharp at any size. */
-export function SharpQr({ content }: { content: Uint8Array }) {
+export const SharpQr = memo(function SharpQr({ content }: { content: Uint8Array }) {
   const { size, path } = useMemo(() => {
     const { modules } = QRCode.create([{ data: content, mode: 'byte' }], {
       errorCorrectionLevel: 'M',
     });
+    // One rectangle for each run of dark squares: fewer shapes are faster to draw.
     let d = '';
     for (let y = 0; y < modules.size; y++) {
       for (let x = 0; x < modules.size; x++) {
-        if (modules.get(y, x)) d += `M${x} ${y}h1v1h-1z`;
+        const start = x;
+        while (x < modules.size && modules.get(y, x)) x++;
+        if (x > start) d += `M${start} ${y}h${x - start}v1H${start}z`;
       }
     }
     return { size: modules.size, path: d };
@@ -107,7 +110,7 @@ export function SharpQr({ content }: { content: Uint8Array }) {
       <path d={path} fill="#000" />
     </svg>
   );
-}
+});
 
 export function Picture({ image, alt }: { image: Blob; alt: string }) {
   const [url, setUrl] = useState<string>();

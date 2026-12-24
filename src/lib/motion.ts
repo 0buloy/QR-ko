@@ -28,8 +28,12 @@ export function moveFrom(card: Element, from: DOMRect) {
 
 /** Slides cards up from below the screen. */
 export function slideIn(cards: Iterable<Element>) {
-  for (const card of cards) {
-    const below = innerHeight - card.getBoundingClientRect().top;
+  // Measured together first, because measuring after a change is slow.
+  const starts = Array.from(cards, (card) => ({
+    card,
+    below: innerHeight - card.getBoundingClientRect().top,
+  }));
+  for (const { card, below } of starts) {
     card.animate([{ transform: `translateY(${below}px)` }, { transform: 'none' }], TIMING);
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Swiper as SwiperDeck } from 'swiper';
 import { EffectCards } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -11,7 +11,7 @@ import { parseQrPh } from '../lib/qrph';
 import { qrProvider, qrTitle, type SavedQr } from '../lib/store';
 
 /** One QR, laid out like a pass in Apple Wallet. */
-function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
+const QrCard = memo(function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
   const provider = qrProvider(qr);
   const info = useMemo(() => (qr.content ? parseQrPh(qr.content) : null), [qr.content]);
   const expiry = expiryState(qr.expiresOn);
@@ -44,7 +44,10 @@ function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
       )}
     </article>
   );
-}
+});
+
+/** How many cards on each side of the front one are drawn. The rest are out of sight. */
+const NEARBY = 3;
 
 interface Props {
   qrs: SavedQr[];
@@ -56,10 +59,21 @@ interface Props {
   /** Where the deck is, such as 1.5 between the second and third cards, and how
       many milliseconds it will take to get there. */
   onSlide: (position: number, ms: number) => void;
+  /** The cards move: with a finger on them, or on their way to a rest. */
+  onMoving: (held: boolean) => void;
 }
 
 /** Overlapping cards you swipe through, one bank each. */
-export function Deck({ qrs, current, leaving, deck, onMove, onSlide }: Props) {
+export const Deck = memo(function Deck({
+  qrs,
+  current,
+  leaving,
+  deck,
+  onMove,
+  onSlide,
+  onMoving,
+}: Props) {
+  const index = qrs.indexOf(current);
   const holder = useRef<HTMLDivElement>(null);
   const duration = useRef(0);
   const [visible, setVisible] = useState(false);
@@ -87,23 +101,32 @@ export function Deck({ qrs, current, leaving, deck, onMove, onSlide }: Props) {
           speed={calm ? 200 : 420}
           resizeObserver={false}
           updateOnWindowResize={false}
-          initialSlide={qrs.indexOf(current)}
+          initialSlide={index}
           onSwiper={(swiper) => (deck.current = swiper)}
-          onSlideChange={(swiper) => onMove(swiper.activeIndex)}
+          // During a drag, updating the rest of the screen waits until the finger lifts.
+          onSlideChange={({ activeIndex, touchEventsData }) => {
+            if (!touchEventsData.isMoved) onMove(activeIndex);
+          }}
+          onTouchEnd={({ activeIndex, touchEventsData }) => {
+            onMove(activeIndex);
+            if (touchEventsData.isMoved) onMoving(false);
+          }}
           onSetTransition={(_, ms) => (duration.current = ms)}
           onSetTranslate={({ progress, slides }) =>
             onSlide((progress || 0) * (slides.length - 1), duration.current)
           }
+          onSliderFirstMove={() => onMoving(true)}
+          onTransitionStart={() => onMoving(false)}
           role="group"
           aria-label="Your QRs"
         >
-          {qrs.map((qr) => (
-            <SwiperSlide key={qr.id} aria-hidden={qr !== current}>
-              <QrCard qr={qr} leaving={qr.id === leaving} />
+          {qrs.map((qr, i) => (
+            <SwiperSlide key={qr.id} aria-hidden={i !== index}>
+              {Math.abs(i - index) <= NEARBY && <QrCard qr={qr} leaving={qr.id === leaving} />}
             </SwiperSlide>
           ))}
         </Swiper>
       )}
     </div>
   );
-}
+});

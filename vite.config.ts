@@ -4,6 +4,14 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
+  build: {
+    rolldownOptions: {
+      treeshake: {
+        // Ionic doesn't say that its unused components can be left out, but they can.
+        moduleSideEffects: [{ test: /@ionic\/(core|react)\/.*\.js$/, sideEffects: false }],
+      },
+    },
+  },
   plugins: [
     react(),
     // Lets the web build be added to an iPhone or Android home screen and work offline.

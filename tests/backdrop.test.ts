@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { backdrop, blend, type Rgb } from '../src/lib/backdrop';
+import { backdrop, type Rgb } from '../src/lib/backdrop';
 import { OTHER, PROVIDERS } from '../src/lib/providers';
 
 const WHITE: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
+
+/** One colour with some of another laid over it. */
+const blend = (under: Rgb, over: Rgb, opacity: number): Rgb =>
+  under.map((v, i) => v + (over[i] - v) * opacity) as Rgb;
 
 function luminance(rgb: Rgb): number {
   const [r, g, b] = rgb.map((v) => {
@@ -26,7 +30,7 @@ describe('backdrop', () => {
     expect(contrast(WHITE, top)).toBeGreaterThan(4.5);
     const button = blend(low, BLACK, 0.42);
     expect(contrast([255, 105, 97], button)).toBeGreaterThan(4.5);
-    const tabBar = blend(top, BLACK, 0.7);
+    const tabBar = blend(blend(top, BLACK, 0.55), BLACK, 0.25);
     expect(contrast(blend(tabBar, WHITE, 0.72), tabBar)).toBeGreaterThan(4.5);
   });
 
@@ -36,7 +40,7 @@ describe('backdrop', () => {
     expect(contrast(BLACK, top)).toBeGreaterThan(4.5);
     const button = blend(low, WHITE, 0.72);
     expect(contrast([215, 0, 21], button)).toBeGreaterThan(4.5);
-    const tabBar = blend(backdrop(bank), WHITE, 0.85);
+    const tabBar = blend(blend(backdrop(bank), WHITE, 0.75), WHITE, 0.32);
     expect(contrast(blend(tabBar, BLACK, 0.68), tabBar)).toBeGreaterThan(4.5);
   });
 

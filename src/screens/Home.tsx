@@ -18,17 +18,42 @@ import {
   imageOutline,
   trashOutline,
 } from 'ionicons/icons';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { Swiper as SwiperDeck } from 'swiper';
+import type { Painter } from '../Backdrop';
 import { Logo, Mark, Picture, Screen } from '../components';
-import { backdrop, blend } from '../lib/backdrop';
+import { LightSwitch } from '../LightSwitch';
 import { calm, copyOnTop, moveFrom, slideIn } from '../lib/motion';
 import { deleteQr, qrProvider, qrTitle, type SavedQr } from '../lib/store';
+import { Pet, type PetHandle } from '../Pet';
 import { Deck } from './Deck';
-import { Download } from './Download';
-import { Editor } from './Editor';
 import { Stack } from './Stack';
+
+// These sheets bring a lot of code with them, so it stays out of the way at startup.
+const Editor = lazy(async () => ({ default: (await import('./Editor')).Editor }));
+const Download = lazy(async () => ({ default: (await import('./Download')).Download }));
+
+/** True from the first time something is there. Keeps a sheet around to close smoothly. */
+function useEver(something: unknown) {
+  const [ever, setEver] = useState(false);
+  if (something && !ever) setEver(true);
+  return ever;
+}
+
+/** How long cards take to come to rest at most. See Deck.tsx and lib/motion.ts. */
+const REST_MS = 440;
 
 /** How long a deleted card takes to fly off. Matches .card-leaving in styles.css. */
 const LEAVE_MS = 260;
@@ -40,12 +65,19 @@ type BackEvent = CustomEvent<{
 interface Props {
   qrs: SavedQr[];
   reload: () => Promise<void>;
+  /** Whether this tab is the one on screen. */
+  open: boolean;
+  /** Whether startup is over, so there is time to get the sheets ready. */
+  settled: boolean;
+  backdrop: RefObject<Painter | null>;
 }
 
-export function Home({ qrs, reload }: Props) {
+export const Home = memo(function Home({ qrs, reload, open, settled, backdrop }: Props) {
   const page = useRef<HTMLDivElement>(null);
   const deck = useRef<SwiperDeck | null>(null);
   const tiles = useRef<HTMLDivElement>(null);
+  const pet = useRef<PetHandle>(null);
+  const landing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [index, setIndex] = useState(0);
   const [editing, setEditing] = useState<SavedQr | 'new' | null>(null);
   const [viewing, setViewing] = useState<SavedQr | null>(null);
@@ -59,22 +91,25 @@ export function Home({ qrs, reload }: Props) {
 
   const current = qrs[Math.min(index, qrs.length - 1)] as SavedQr | undefined;
   const all = wantsAll && qrs.length > 1;
+  const editorUsed = useEver(editing || settled);
+  const downloadUsed = useEver(downloading || settled);
+  const covered = Boolean(editing || downloading || viewing);
 
   /** Colours the screen for where the deck is, blending between two cards. */
   const paint = useCallback(
-    (position: number, ms: number) => {
-      if (qrs.length === 0) return;
-      const at = Math.min(Math.max(position, 0), qrs.length - 1);
-      const [from, to] = [Math.floor(at), Math.ceil(at)].map((i) => backdrop(qrProvider(qrs[i])));
-      // Set on the tabs so that the tab bar takes the colour too.
-      const { style } = page.current!.closest('ion-tabs')!;
-      style.setProperty('--backdrop', `rgb(${blend(from, to, at % 1).join(' ')})`);
-      style.setProperty('--backdrop-time', `${ms}ms`);
-    },
-    [qrs],
+    (position: number, ms: number) => backdrop.current?.paint(position, ms),
+    [backdrop],
   );
+  // Swiping goes first: marking the new card's tile can wait for a free moment.
+  const move = useCallback((to: number) => startTransition(() => setIndex(to)), []);
+  /** Keeps Ace in the air while cards move, with a finger on them or on their way to a rest. */
+  const lift = useCallback((held: boolean) => {
+    clearTimeout(landing.current);
+    pet.current?.lift(true);
+    if (!held) landing.current = setTimeout(() => pet.current?.lift(false), REST_MS);
+  }, []);
 
-  useLayoutEffect(() => paint(deck.current?.activeIndex ?? 0, 300), [paint]);
+  useLayoutEffect(() => paint(deck.current?.activeIndex ?? 0, 300), [paint, qrs]);
 
   /** Switches between the stack of all cards and one card at a time. */
   async function show(everything: boolean, card = index) {
@@ -95,6 +130,7 @@ export function Home({ qrs, reload }: Props) {
     if (calm || !old) return change();
 
     const from = old.getBoundingClientRect();
+    lift(false);
     if (everything) {
       const last = copyOnTop(old, holder);
       change();
@@ -213,8 +249,9 @@ export function Home({ qrs, reload }: Props) {
                   current={current}
                   leaving={leaving}
                   deck={deck}
-                  onMove={setIndex}
+                  onMove={move}
                   onSlide={paint}
+                  onMoving={lift}
                 />
 
                 {qrs.length > 1 && (
@@ -256,25 +293,35 @@ export function Home({ qrs, reload }: Props) {
             </>
           )}
         </Screen>
+        <LightSwitch />
+        <Pet ref={pet} active={open && !covered} view={`${all} ${qrs.length} ${current?.id}`} />
       </div>
 
-      <Editor
-        target={editing}
-        presentingElement={page.current ?? undefined}
-        onClose={() => setEditing(null)}
-        onSaved={async (id) => {
-          setTarget(id);
-          setWantsAll(false);
-          await reload();
-        }}
-      />
+      <Suspense>
+        {editorUsed && (
+          <Editor
+            target={editing}
+            presentingElement={page.current ?? undefined}
+            onClose={() => setEditing(null)}
+            onSaved={async (id) => {
+              setTarget(id);
+              setWantsAll(false);
+              await reload();
+            }}
+          />
+        )}
+      </Suspense>
 
-      <Download
-        target={downloading}
-        qrs={qrs}
-        presentingElement={page.current ?? undefined}
-        onClose={() => setDownloading(null)}
-      />
+      <Suspense>
+        {downloadUsed && (
+          <Download
+            target={downloading}
+            qrs={qrs}
+            presentingElement={page.current ?? undefined}
+            onClose={() => setDownloading(null)}
+          />
+        )}
+      </Suspense>
 
       <IonModal
         isOpen={viewing !== null}
@@ -324,4 +371,4 @@ export function Home({ qrs, reload }: Props) {
       />
     </>
   );
-}
+});

@@ -4,7 +4,7 @@
    the phone's text size) and tap areas of at least 44 points. */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* San Francisco on Apple devices, Inter elsewhere as the closest match. */
   --ion-font-family: -apple-system, 'Inter Variable', sans-serif;
@@ -40,41 +40,42 @@ ion-modal {
   --ion-item-background: var(--group);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ion-color-primary: #0091ff;
-    --ion-color-primary-rgb: 0, 145, 255;
-    --ion-color-primary-contrast: #ffffff;
-    --ion-color-primary-contrast-rgb: 255, 255, 255;
-    --ion-color-primary-shade: #0080e0;
-    --ion-color-primary-tint: #1a9cff;
+/* theme.ts sets this class, from the phone's setting or the light switch. */
+.ion-palette-dark {
+  color-scheme: dark;
 
-    --group: #1c1c1e;
-    --muted: #a1a1a9;
-    --fill: rgb(118 118 128 / 0.28);
-    --label: #ffffff;
-    --hairline: rgb(84 84 88 / 0.65);
-    --good: #30d158;
-    --bad: #ff6961;
-    --bad-bg: #3b1a17;
-    --warn-bg: #372b0d;
-    --warn-ink: #f8dc95;
-  }
+  --ion-color-primary: #0091ff;
+  --ion-color-primary-rgb: 0, 145, 255;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0080e0;
+  --ion-color-primary-tint: #1a9cff;
 
-  :root,
-  ion-modal {
-    --ion-background-color: #000000;
-    --ion-background-color-rgb: 0, 0, 0;
-    --ion-toolbar-background: #000000;
-  }
+  --group: #1c1c1e;
+  --muted: #a1a1a9;
+  --fill: rgb(118 118 128 / 0.28);
+  --label: #ffffff;
+  --hairline: rgb(84 84 88 / 0.65);
+  --good: #30d158;
+  --bad: #ff6961;
+  --bad-bg: #3b1a17;
+  --warn-bg: #372b0d;
+  --warn-ink: #f8dc95;
+}
 
-  /* iOS lifts sheets off a black background with a lighter grey. */
-  ion-modal {
-    --ion-background-color: #1c1c1e;
-    --ion-background-color-rgb: 28, 28, 30;
-    --ion-toolbar-background: #1c1c1e;
-    --group: #2c2c2e;
-  }
+.ion-palette-dark,
+.ion-palette-dark ion-modal {
+  --ion-background-color: #000000;
+  --ion-background-color-rgb: 0, 0, 0;
+  --ion-toolbar-background: #000000;
+}
+
+/* iOS lifts sheets off a black background with a lighter grey. */
+.ion-palette-dark ion-modal {
+  --ion-background-color: #1c1c1e;
+  --ion-background-color-rgb: 28, 28, 30;
+  --ion-toolbar-background: #1c1c1e;
+  --group: #2c2c2e;
 }
 
 /* The phone's Increase Contrast setting: Apple's accessible system colours. */
@@ -86,8 +87,8 @@ ion-modal {
   }
 }
 
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root {
+@media (prefers-contrast: more) {
+  .ion-palette-dark {
     --ion-color-primary: #409cff;
     --ion-color-primary-rgb: 64, 156, 255;
     --ion-color-primary-contrast: #000000;
@@ -131,72 +132,232 @@ ion-modal {
   margin: auto;
 }
 
-/* The home screen takes the colour of the bank in front. Home.tsx sets --backdrop,
-   always at the same lightness, and this shades it for light or dark mode. What
-   sits on it is black or white rather than blue, which not every bank's colour
-   suits. */
+/* The home screen takes the colour of the bank in front. Backdrop.tsx puts it behind
+   everything, and the shade over it suits light or dark mode. What sits on it is
+   black or white rather than blue, which not every bank's colour suits.
+
+   To keep swiping smooth, nothing here blurs or redraws what is behind it. */
+
+.backdrop,
+.backdrop i,
+.backdrop-shade {
+  position: absolute;
+  inset: 0;
+}
+
+.backdrop i {
+  transition: opacity 0s ease-out;
+  will-change: opacity;
+}
+
+.backdrop-shade {
+  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.78));
+  will-change: transform;
+}
+
+.ion-palette-dark .backdrop-shade {
+  background: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0.6));
+}
 
 .coloured,
-ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar {
+.on-backdrop > ion-tab-bar {
   --material: rgb(255 255 255 / 0.72);
-  --bar: rgb(255 255 255 / 0.6);
   --ion-color-primary: var(--label);
 }
 
-/* Clear behind the large title, tinted once content scrolls under the small one. */
-.coloured ion-header ion-toolbar {
-  --background: var(--bar);
+.ion-palette-dark .coloured,
+.ion-palette-dark .on-backdrop > ion-tab-bar {
+  --material: rgb(0 0 0 / 0.42);
 }
 
-.coloured ion-header.header-collapse-condense ion-toolbar {
+/* The page ends at the bars instead of showing through them. */
+.coloured ion-content {
   --background: transparent;
+  --offset-top: 0px !important;
+  --offset-bottom: 0px !important;
 }
 
-ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar {
-  --shade: rgb(255 255 255 / 0.85);
-  --background: linear-gradient(var(--shade), var(--shade)) var(--backdrop);
+.coloured ion-header ion-toolbar {
+  --background: transparent;
+  --border-width: 0;
+}
+
+.coloured .header-background {
+  display: none;
+}
+
+.on-backdrop > ion-tab-bar {
+  --background: rgb(255 255 255 / 0.32);
   --border: none;
   --color: rgb(0 0 0 / 0.68);
   --color-selected: var(--label);
   backdrop-filter: none;
-  transition: background-color var(--backdrop-time, 0s) ease-out;
 }
 
-.coloured ion-content::part(background) {
-  background-color: var(--backdrop);
-  background-image: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.78));
-  transition: background-color var(--backdrop-time, 0s) ease-out;
-}
-
-@media (prefers-color-scheme: dark) {
-  .coloured,
-  ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar {
-    --material: rgb(0 0 0 / 0.42);
-    --bar: rgb(0 0 0 / 0.55);
-  }
-
-  ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar {
-    --shade: rgb(0 0 0 / 0.7);
-    --color: rgb(255 255 255 / 0.72);
-  }
-
-  .coloured ion-content::part(background) {
-    background-image: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0.6));
-  }
+.ion-palette-dark .on-backdrop > ion-tab-bar {
+  --background: rgb(0 0 0 / 0.25);
+  --color: rgb(255 255 255 / 0.72);
 }
 
 @media (prefers-contrast: more) {
-  .coloured ion-content::part(background) {
+  .backdrop-shade,
+  .ion-palette-dark .backdrop-shade {
     background: var(--ion-background-color);
   }
 
-  ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar {
+  .on-backdrop > ion-tab-bar,
+  .ion-palette-dark .on-backdrop > ion-tab-bar {
     --background: var(--ion-background-color);
   }
 
-  .coloured {
+  .coloured,
+  .ion-palette-dark .coloured {
     --material: var(--group);
   }
+}
+
+/* The light switch: a bulb on a wire from the top of the screen. LightSwitch.tsx
+   moves it, and reads the height from here as the length of the wire. */
+
+.cord {
+  position: absolute;
+  top: 0;
+  right: 3.125rem;
+  z-index: 11; /* above the title bar */
+  width: 60px;
+  height: calc(var(--ion-safe-area-top) + 3.375rem);
+  color: rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.ion-palette-dark .cord {
+  color: rgb(255 255 255 / 0.6);
+}
+
+.cord svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cord button {
+  position: absolute;
+  top: -14px;
+  left: -24px;
+  width: 48px;
+  height: 56px;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The pictures stand upright, so they are flipped to hang from the wire. Their top
+   edge sits where the wire ends. */
+.bulb {
+  position: absolute;
+  top: 11px;
+  left: 6px;
+  width: 36px;
+  height: 36px;
+  transform-origin: 50% 3px;
+}
+
+.bulb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(180deg);
+}
+
+/* White glass behind the outline, so the bulb reads on any colour. */
+.bulb-off {
+  background: radial-gradient(circle at 50% 38%, #fff 9.5px, transparent 10px);
+}
+
+.bulb-on {
+  opacity: 0;
+  transition: opacity 0.35s; /* a filament cools slower than it lights */
+}
+
+.ready .bulb-on {
+  opacity: 0.55;
+  transition-duration: 0.06s;
+}
+
+.ion-palette-dark .bulb-on {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+
+.ion-palette-dark .bulb-off {
+  opacity: 0;
+}
+
+.ion-palette-dark .ready .bulb-on {
+  opacity: 0.45;
+}
+
+/* The light it gives in the dark. It ends above the QR. */
+.cord-glow {
+  position: absolute;
+  top: -110px;
+  left: -130px;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 196 92 / 0.32),
+    rgb(255 186 80 / 0.1) 42%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.ion-palette-dark .cord-glow {
+  opacity: 1;
+  transition-duration: 0.6s;
+}
+
+/* Ace, the pet. Pet.tsx moves him. */
+
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.pet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 184px;
+  height: 134px;
+  will-change: transform;
+}
+
+.pet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pet button {
+  position: absolute;
+  bottom: 26px; /* just below his feet */
+  left: 50%;
+  background: none;
+  translate: -50% 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* One card at a time, filling the screen. */
@@ -247,6 +408,24 @@ ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar 
   display: grid;
   height: auto;
   border-radius: 1.75rem;
+  /* Draws each card once and then only moves the finished picture. */
+  will-change: transform;
+}
+
+/* Cards behind the front one step back, so only one QR invites a scan. */
+.deck .swiper-slide::after {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: opacity;
+  content: '';
+  pointer-events: none;
+}
+
+.deck .swiper-slide:not(.swiper-slide-active)::after {
+  opacity: 0.4;
 }
 
 .card,
@@ -263,30 +442,17 @@ ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar 
 
 .card {
   padding: 1rem 0.875rem;
-  transition: filter 0.3s;
 }
 
-/* Cards behind the front one step back, so only one QR invites a scan. */
-.swiper-slide:not(.swiper-slide-active) .card {
-  filter: brightness(0.82);
+/* Keeps a card's edge visible on its own bank's colour. */
+.ion-palette-dark :is(.card, .pass) {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
 }
 
-.swiper-slide:not(.swiper-slide-active) .card-qr {
-  opacity: 0.25;
-}
-
-@media (prefers-color-scheme: dark) {
-  /* Keeps a card's edge visible on its own bank's colour. */
-  .card,
-  .pass {
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.16),
-      0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
-  }
-
-  .mark {
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
-  }
+.ion-palette-dark .mark {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
 }
 
 /* QR ko's mark, cropped large in the corner. */
@@ -326,7 +492,6 @@ ion-tabs:has(ion-tab:not(.tab-hidden) > .page-holder > .coloured) > ion-tab-bar 
   overflow: hidden;
   border-radius: 1.125rem;
   background: #fff;
-  transition: opacity 0.3s;
 }
 
 .card-qr .sharp-qr {

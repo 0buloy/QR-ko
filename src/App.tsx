@@ -10,15 +10,29 @@ import {
   IonTabs,
 } from '@ionic/react';
 import { businessOutline, qrCodeOutline } from 'ionicons/icons';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Backdrop, type Painter } from './Backdrop';
 import { Notice } from './components';
 import { listQrs, type SavedQr } from './lib/store';
-import { Banks } from './screens/Banks';
 import { Home } from './screens/Home';
+
+const Banks = lazy(async () => ({ default: (await import('./screens/Banks')).Banks }));
+
+/** Fetches the code for the other screens, once the first one is there. */
+const loadTheRest = () =>
+  Promise.all([
+    import('./screens/Editor'),
+    import('./screens/Download'),
+    import('./screens/Banks'),
+  ]);
 
 export function App() {
   const [qrs, setQrs] = useState<SavedQr[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState('qrs');
+  const [banksUsed, setBanksUsed] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const backdrop = useRef<Painter>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -29,6 +43,14 @@ export function App() {
   }, []);
 
   useEffect(() => void reload(), [reload]);
+
+  // Gets the sheets ready in a quiet moment, so that the first one opens at once.
+  useEffect(() => {
+    const prepare = () => void loadTheRest().then(() => startTransition(() => setSettled(true)));
+    // Safari has no requestIdleCallback.
+    const soon = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepare), 1200);
+    return () => clearTimeout(soon);
+  }, []);
 
   if (failed) {
     return (
@@ -45,12 +67,30 @@ export function App() {
     );
   }
 
+  const coloured = qrs !== null && qrs.length > 0;
   return (
     <IonApp>
-      <IonTabs>
-        <IonTab tab="qrs">{qrs && <Home qrs={qrs} reload={reload} />}</IonTab>
+      {coloured && <Backdrop ref={backdrop} qrs={qrs} />}
+      <IonTabs
+        className={coloured && tab === 'qrs' ? 'on-backdrop' : undefined}
+        onIonTabsWillChange={({ detail }) => {
+          setTab(detail.tab);
+          if (detail.tab === 'banks') setBanksUsed(true);
+        }}
+      >
+        <IonTab tab="qrs">
+          {qrs && (
+            <Home
+              qrs={qrs}
+              reload={reload}
+              open={tab === 'qrs'}
+              settled={settled}
+              backdrop={backdrop}
+            />
+          )}
+        </IonTab>
         <IonTab tab="banks">
-          <Banks />
+          <Suspense>{banksUsed && <Banks />}</Suspense>
         </IonTab>
         <IonTabBar slot="bottom" translucent>
           <IonTabButton tab="qrs">
