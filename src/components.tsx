@@ -1,12 +1,27 @@
+import {
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonPage,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+import { alertCircle } from 'ionicons/icons';
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { OTHER, getProvider, type Provider } from './lib/providers';
-import { goBack } from './lib/router';
 import type { SavedQr } from './lib/store';
 
 export function qrProvider(qr: Pick<SavedQr, 'providerId' | 'otherName'>): Provider {
   if (qr.providerId !== 'other') return getProvider(qr.providerId);
   return { ...OTHER, name: qr.otherName || OTHER.name };
+}
+
+/** For example "GCash (Personal)". */
+export function qrTitle(qr: SavedQr): string {
+  const { name } = qrProvider(qr);
+  return qr.label ? `${name} (${qr.label})` : name;
 }
 
 export function Mark({ provider }: { provider: Provider }) {
@@ -22,17 +37,42 @@ export function Mark({ provider }: { provider: Provider }) {
   );
 }
 
-export function TopBar({ title, children }: { title: string; children?: ReactNode }) {
+/** An iOS screen: a bar with the title, which shows large until you scroll. */
+export function Screen({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <header className="topbar">
-      <button type="button" className="icon-button" onClick={() => goBack()} aria-label="Back">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
-      </button>
-      <h1>{title}</h1>
-      {children}
-    </header>
+    <IonPage>
+      <IonHeader translucent>
+        <IonToolbar>
+          <IonTitle>{title}</IonTitle>
+          {action && <IonButtons slot="end">{action}</IonButtons>}
+        </IonToolbar>
+      </IonHeader>
+      <IonContent fullscreen>
+        <IonHeader collapse="condense">
+          <IonToolbar>
+            <IonTitle size="large">{title}</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        {children}
+      </IonContent>
+    </IonPage>
+  );
+}
+
+export function Notice({ level, children }: { level: 'warn' | 'bad'; children: ReactNode }) {
+  return (
+    <p className={`notice notice-${level}`} role={level === 'bad' ? 'alert' : undefined}>
+      <IonIcon icon={alertCircle} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
   );
 }
 

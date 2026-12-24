@@ -1,17 +1,55 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Picture, TopBar } from '../components';
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonList,
+  IonModal,
+  IonNote,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+import { useMemo, useState, type ChangeEvent } from 'react';
+import { Notice, Picture } from '../components';
 import { decodeQr } from '../lib/decode';
-import { GROUPS, PROVIDERS, RULE_TEXT, getProvider, providerByBankCode } from '../lib/providers';
+import { PROVIDERS, RULE_TEXT, getProvider, providerByBankCode } from '../lib/providers';
 import { parseQrPh } from '../lib/qrph';
-import { goBack, replacePath } from '../lib/router';
 import { saveQr, type SavedQr } from '../lib/store';
 
 interface Props {
-  existing?: SavedQr;
-  onChanged: () => Promise<void>;
+  /** The QR to change, "new" to add one, or null while the sheet is closed. */
+  target: SavedQr | 'new' | null;
+  presentingElement?: HTMLElement;
+  onClose: () => void;
+  onSaved: (id: string) => Promise<void>;
 }
 
-export function Editor({ existing, onChanged }: Props) {
+export function Editor({ target, presentingElement, onClose, onSaved }: Props) {
+  return (
+    <IonModal isOpen={target !== null} presentingElement={presentingElement} onDidDismiss={onClose}>
+      {target && (
+        <Form
+          existing={target === 'new' ? undefined : target}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      )}
+    </IonModal>
+  );
+}
+
+interface FormProps {
+  existing?: SavedQr;
+  onClose: () => void;
+  onSaved: (id: string) => Promise<void>;
+}
+
+function Form({ existing, onClose, onSaved }: FormProps) {
   const [image, setImage] = useState<Blob | null>(existing?.image ?? null);
   const [content, setContent] = useState<Uint8Array | null>(existing?.content ?? null);
   const [providerId, setProviderId] = useState(existing?.providerId ?? '');
@@ -57,9 +95,11 @@ export function Editor({ existing, onChanged }: Props) {
     }
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!image) return;
+  const complete =
+    image !== null && providerId !== '' && (providerId !== 'other' || otherName.trim() !== '');
+
+  async function save() {
+    if (!image || !complete) return;
     setSaving(true);
     setError('');
     const now = Date.now();
@@ -86,146 +126,135 @@ export function Editor({ existing, onChanged }: Props) {
       );
       return;
     }
-    await onChanged();
-    if (existing) goBack();
-    else replacePath(`/qr/${qr.id}`);
+    await onSaved(qr.id);
+    onClose();
   }
 
   return (
-    <main className="screen">
-      <TopBar title={existing ? 'Change QR' : 'Add a QR'} />
+    <>
+      <IonHeader>
+        <IonToolbar>
+          <IonButtons slot="start">
+            <IonButton onClick={onClose}>Cancel</IonButton>
+          </IonButtons>
+          <IonTitle>{existing ? 'Change QR' : 'Add a QR'}</IonTitle>
+          <IonButtons slot="end">
+            <IonButton strong disabled={!complete || reading || saving} onClick={save}>
+              Save
+            </IonButton>
+          </IonButtons>
+        </IonToolbar>
+      </IonHeader>
 
-      <form className="form" onSubmit={save}>
-        <label className={image ? 'picker picker-filled' : 'picker'}>
+      <IonContent>
+        <label className="picker">
           <input
             type="file"
             accept="image/*"
+            className="visually-hidden"
+            disabled={reading}
             onChange={pick}
             // Lets the same file be picked twice in a row.
             onClick={(e) => (e.currentTarget.value = '')}
-            disabled={reading}
-            className="visually-hidden"
           />
           {image && <Picture image={image} alt="Your QR picture" />}
-          <span className="button">
-            {reading ? 'Reading picture…' : image ? 'Replace picture' : 'Choose a picture'}
+          <span className="picker-button">
+            {reading && <IonSpinner aria-hidden="true" />}
+            {reading ? 'Reading picture' : image ? 'Replace picture' : 'Choose a picture'}
           </span>
         </label>
 
         <div aria-live="polite" className="notices">
+          {error && <Notice level="bad">{error}</Notice>}
           {image && !content && (
-            <p className="notice notice-warn">
+            <Notice level="warn">
               No QR could be read in this picture. Try a clearer or closer one. You can still save
               it, but test it before you rely on it.
-            </p>
+            </Notice>
           )}
           {content && !info && (
-            <p className="notice notice-warn">
+            <Notice level="warn">
               This is a QR, but not a QR Ph payment code. Other banks’ apps may not be able to scan
               it.
-            </p>
+            </Notice>
           )}
           {info?.amount && (
-            <p className="notice notice-warn">
+            <Notice level="warn">
               This QR asks for exactly ₱{info.amount}. To accept any amount, make one with the amount
               left blank.
-            </p>
+            </Notice>
           )}
           {info?.oneTime && !info.amount && (
-            <p className="notice notice-warn">
+            <Notice level="warn">
               This QR is marked for one-time use, so it may stop working. Look for your permanent
               receive QR in the app.
-            </p>
+            </Notice>
           )}
         </div>
-        {error && (
-          <p className="notice notice-bad" role="alert">
-            {error}
-          </p>
-        )}
 
         {image && (
           <>
-            <div className="field">
-              <label htmlFor="provider">Bank or e-wallet</label>
-              <select
-                id="provider"
-                required
-                value={providerId}
-                onChange={(e) => {
-                  setProviderId(e.target.value);
-                  setBankNote('');
-                }}
-              >
-                <option value="" disabled>
-                  Choose one
-                </option>
-                {GROUPS.map((group) => (
-                  <optgroup key={group} label={group}>
-                    {PROVIDERS.filter((p) => p.group === group).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-                <option value="other">Other</option>
-              </select>
-              {bankNote && <p className="hint">{bankNote}</p>}
-            </div>
-
-            {providerId === 'other' && (
-              <div className="field">
-                <label htmlFor="other-name">Its name</label>
-                <input
-                  id="other-name"
-                  required
-                  maxLength={40}
-                  value={otherName}
-                  onChange={(e) => setOtherName(e.target.value)}
+            <IonList inset>
+              <IonItem>
+                <IonSelect
+                  label="Bank"
+                  placeholder="Choose one"
+                  interface="modal"
+                  interfaceOptions={{ header: 'Bank or e-wallet' }}
+                  cancelText="Cancel"
+                  value={providerId || undefined}
+                  onIonChange={(e) => {
+                    setProviderId(e.detail.value);
+                    setBankNote('');
+                  }}
+                >
+                  {PROVIDERS.map((p) => (
+                    <IonSelectOption key={p.id} value={p.id}>
+                      {p.name}
+                    </IonSelectOption>
+                  ))}
+                  <IonSelectOption value="other">Other</IonSelectOption>
+                </IonSelect>
+              </IonItem>
+              {providerId === 'other' && (
+                <IonItem>
+                  <IonInput
+                    label="Bank name"
+                    placeholder="Required"
+                    maxlength={40}
+                    value={otherName}
+                    onIonInput={(e) => setOtherName(e.detail.value ?? '')}
+                  />
+                </IonItem>
+              )}
+              <IonItem>
+                <IonInput
+                  label="Label"
+                  placeholder="Personal, Store, Savings"
+                  maxlength={40}
+                  value={label}
+                  onIonInput={(e) => setLabel(e.detail.value ?? '')}
                 />
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="label">
-                Your name for it <span className="optional">optional</span>
-              </label>
-              <input
-                id="label"
-                maxLength={40}
-                placeholder="Personal, Store, Savings"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="expires">
-                Expires on <span className="optional">optional</span>
-              </label>
-              <input
-                id="expires"
-                type="date"
-                value={expiresOn}
-                onChange={(e) => setExpiresOn(e.target.value)}
-              />
-              <p className="hint">
-                {providerId && providerId !== 'other'
-                  ? `${provider.name}: ${RULE_TEXT[provider.rule].toLowerCase()}. `
-                  : ''}
-                Fill this in only if your app shows a date.
-              </p>
-            </div>
-
-            <div className="dock">
-              <button type="submit" className="button button-main" disabled={reading || saving}>
-                {existing ? 'Save changes' : 'Save QR'}
-              </button>
-            </div>
+              </IonItem>
+              <IonItem>
+                <IonInput
+                  label="Expires on"
+                  type="date"
+                  value={expiresOn}
+                  onIonInput={(e) => setExpiresOn(e.detail.value ?? '')}
+                />
+              </IonItem>
+            </IonList>
+            <IonNote className="footnote">
+              {bankNote && `${bankNote} `}
+              {providerId && providerId !== 'other'
+                ? `${provider.name}: ${RULE_TEXT[provider.rule].toLowerCase()}. `
+                : ''}
+              Set an expiry date only if your app shows one.
+            </IonNote>
           </>
         )}
-      </form>
-    </main>
+      </IonContent>
+    </>
   );
 }

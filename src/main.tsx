@@ -1,19 +1,28 @@
-import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/inter';
+import '@ionic/react/css/core.css';
+import '@ionic/react/css/normalize.css';
+import '@ionic/react/css/structure.css';
+import '@ionic/react/css/typography.css';
+import '@ionic/react/css/palettes/dark.system.css';
 import './styles.css';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { setupIonicReact } from '@ionic/react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { currentPath } from './lib/router';
+
+// The iOS look on every phone, Android included.
+setupIonicReact({ mode: 'ios', hardwareBackButton: true });
 
 if (Capacitor.isNativePlatform()) {
-  // Android back button: close an open dialog, go back a screen, or leave the
-  // app from the home screen.
-  void NativeApp.addListener('backButton', () => {
-    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
-    if (dialog) dialog.close();
-    else if (currentPath() === '/') void NativeApp.minimizeApp();
-    else window.history.back();
+  // Listening here makes Capacitor pass Android's Back button on to Ionic, which
+  // closes any open sheet first. With nothing open, Back leaves the app.
+  void NativeApp.addListener('backButton', () => {});
+  document.addEventListener('ionBackButton', (event) => {
+    (event as CustomEvent<{ register: (priority: number, run: () => void) => void }>).detail.register(
+      -1,
+      () => void NativeApp.minimizeApp(),
+    );
   });
 } else {
   void import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));

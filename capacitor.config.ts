@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.qrko.app',
   appName: 'QR ko',
   webDir: 'dist',
-  backgroundColor: '#F2F5F3',
+  backgroundColor: '#F2F2F7',
 };
 
 export default config;

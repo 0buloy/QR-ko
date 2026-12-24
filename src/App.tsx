@@ -1,13 +1,22 @@
+import {
+  IonApp,
+  IonContent,
+  IonIcon,
+  IonLabel,
+  IonPage,
+  IonTab,
+  IonTabBar,
+  IonTabButton,
+  IonTabs,
+} from '@ionic/react';
+import { businessOutline, qrCodeOutline } from 'ionicons/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { usePath } from './lib/router';
+import { Notice } from './components';
 import { listQrs, type SavedQr } from './lib/store';
-import { Editor } from './screens/Editor';
-import { Guide } from './screens/Guide';
+import { Banks } from './screens/Banks';
 import { Home } from './screens/Home';
-import { Viewer } from './screens/Viewer';
 
 export function App() {
-  const path = usePath();
   const [qrs, setQrs] = useState<SavedQr[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -20,31 +29,40 @@ export function App() {
   }, []);
 
   useEffect(() => void reload(), [reload]);
-  useEffect(() => {
-    // In braces because newer browsers return a promise here, which React
-    // would mistake for a cleanup function.
-    window.scrollTo(0, 0);
-  }, [path]);
 
   if (failed) {
     return (
-      <main className="screen">
-        <p className="notice notice-bad" role="alert">
-          QR ko can’t open its storage on this phone. If you are in a private browsing window, open
-          it in a normal one.
-        </p>
-      </main>
+      <IonApp>
+        <IonPage>
+          <IonContent className="ion-padding">
+            <Notice level="bad">
+              QR ko can’t open its storage on this phone. If you are in a private browsing window,
+              open it in a normal one.
+            </Notice>
+          </IonContent>
+        </IonPage>
+      </IonApp>
     );
   }
-  if (!qrs) return null;
 
-  if (path === '/add') return <Editor key="add" onChanged={reload} />;
-  if (path === '/banks') return <Guide />;
-
-  const [, id, action] = path.match(/^\/qr\/([^/]+)(\/change)?$/) ?? [];
-  const qr = qrs.find((q) => q.id === id);
-  if (qr && action) return <Editor key={qr.id} existing={qr} onChanged={reload} />;
-  if (qr) return <Viewer key={qr.id} qr={qr} onChanged={reload} />;
-
-  return <Home qrs={qrs} />;
+  return (
+    <IonApp>
+      <IonTabs>
+        <IonTab tab="qrs">{qrs && <Home qrs={qrs} reload={reload} />}</IonTab>
+        <IonTab tab="banks">
+          <Banks />
+        </IonTab>
+        <IonTabBar slot="bottom" translucent>
+          <IonTabButton tab="qrs">
+            <IonIcon icon={qrCodeOutline} aria-hidden="true" />
+            <IonLabel>My QRs</IonLabel>
+          </IonTabButton>
+          <IonTabButton tab="banks">
+            <IonIcon icon={businessOutline} aria-hidden="true" />
+            <IonLabel>Banks</IonLabel>
+          </IonTabButton>
+        </IonTabBar>
+      </IonTabs>
+    </IonApp>
+  );
 }

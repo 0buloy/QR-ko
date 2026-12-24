@@ -1,11 +1,10 @@
-import { Mark, TopBar } from '../components';
+import { IonItem, IonLabel, IonList, IonListHeader } from '@ionic/react';
+import { Mark, Screen } from '../components';
 import { CHECKED_ON, GROUPS, PROVIDERS, RULE_TEXT } from '../lib/providers';
 
-export function Guide() {
+export function Banks() {
   return (
-    <main className="screen guide">
-      <TopBar title="Do QRs expire?" />
-
+    <Screen title="Do QRs expire?">
       <section className="prose">
         <p>
           <strong>A personal QR for receiving money usually keeps working.</strong> BDO and CIMB say
@@ -23,32 +22,34 @@ export function Guide() {
       </section>
 
       {GROUPS.map((group) => (
-        <section key={group}>
-          <h2 className="group-title">{group}</h2>
-          <ul className="rows">
-            {PROVIDERS.filter((p) => p.group === group).map((p) => (
-              <li key={p.id} className="row guide-row">
+        <IonList inset key={group} className="bank-list">
+          <IonListHeader>
+            <IonLabel>{group}</IonLabel>
+          </IonListHeader>
+          {PROVIDERS.filter((p) => p.group === group).map((p) => (
+            <IonItem key={p.id}>
+              <span slot="start" className="bank-mark">
                 <Mark provider={p} />
-                <div className="row-text">
-                  <strong>{p.name}</strong>
-                  <span className={`rule rule-${p.rule}`}>{RULE_TEXT[p.rule]}</span>
-                  {p.note && <span>{p.note}</span>}
-                  {p.source && (
-                    <a href={p.source} target="_blank" rel="noreferrer">
-                      {p.name} page
-                    </a>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+              </span>
+              <IonLabel className="bank">
+                <h2>{p.name}</h2>
+                <p className={`rule rule-${p.rule}`}>{RULE_TEXT[p.rule]}</p>
+                {p.note && <p>{p.note}</p>}
+                {p.source && (
+                  <a href={p.source} target="_blank" rel="noreferrer">
+                    {p.name} page
+                  </a>
+                )}
+              </IonLabel>
+            </IonItem>
+          ))}
+        </IonList>
       ))}
 
-      <p className="viewer-meta">
+      <p className="footnote">
         From a search of each provider’s public pages on {CHECKED_ON}. This can change at any time,
         so your bank’s app has the final word.
       </p>
-    </main>
+    </Screen>
   );
 }
