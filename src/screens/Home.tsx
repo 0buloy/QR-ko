@@ -8,66 +8,28 @@ import {
   IonIcon,
   IonModal,
   IonTitle,
+  IonToast,
   IonToolbar,
 } from '@ionic/react';
-import { add, createOutline, imageOutline, trashOutline } from 'ionicons/icons';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Mark, Picture, Screen, SharpQr, qrProvider, qrTitle } from '../components';
-import { expiryState } from '../lib/expiry';
+import {
+  add,
+  createOutline,
+  downloadOutline,
+  imageOutline,
+  trashOutline,
+} from 'ionicons/icons';
+import { useEffect, useRef, useState } from 'react';
+import type { Swiper as SwiperDeck } from 'swiper';
+import { Mark, Picture, Screen, qrProvider, qrTitle } from '../components';
 import { parseQrPh } from '../lib/qrph';
+import { saveImage } from '../lib/saveImage';
 import { deleteQr, type SavedQr } from '../lib/store';
+import { renderTemplate, templateFileName } from '../lib/template';
+import { Deck } from './Deck';
 import { Editor } from './Editor';
 
-/** One QR, laid out like the standee on a shop counter. */
-function QrCard({ qr }: { qr: SavedQr }) {
-  const provider = qrProvider(qr);
-  const info = useMemo(() => (qr.content ? parseQrPh(qr.content) : null), [qr.content]);
-  const expiry = expiryState(qr.expiresOn);
-  return (
-    <article
-      className="card"
-      data-id={qr.id}
-      aria-label={qrTitle(qr)}
-      style={{ background: provider.color, color: provider.on }}
-    >
-      <h2>{provider.name}</h2>
-      <p className="card-label">{qr.label || 'Scan to pay me'}</p>
-      <div className="card-qr">
-        {qr.content ? (
-          <SharpQr content={qr.content} />
-        ) : (
-          <Picture image={qr.image} alt={`Your ${qrTitle(qr)} QR`} />
-        )}
-      </div>
-      {info?.name && <p className="card-name">{info.name}</p>}
-      {info?.amount && <p className="card-amount">₱{info.amount}</p>}
-      {expiry.level !== 'none' && (
-        <p className={`card-expiry card-expiry-${expiry.level}`}>
-          {expiry.level === 'expired' ? 'Expired. Get a new one, then tap Change.' : expiry.text}
-        </p>
-      )}
-    </article>
-  );
-}
-
-/** Index of the card nearest the middle of the swipe track. */
-function centredCard(track: HTMLElement): number {
-  const middle = track.scrollLeft + track.clientWidth / 2;
-  let best = 0;
-  let distance = Infinity;
-  Array.from(track.children).forEach((child, i) => {
-    const card = child as HTMLElement;
-    const gap = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle);
-    if (gap < distance) [best, distance] = [i, gap];
-  });
-  return best;
-}
-
-function scrollToMiddle(track: HTMLElement | null, index: number, behavior: ScrollBehavior) {
-  const item = track?.children[index] as HTMLElement | undefined;
-  if (!track || !item) return;
-  track.scrollTo({ left: item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2, behavior });
-}
+/** How long a deleted card takes to fly off. Matches .card-leaving in styles.css. */
+const LEAVE_MS = 260;
 
 interface Props {
   qrs: SavedQr[];
@@ -76,40 +38,75 @@ interface Props {
 
 export function Home({ qrs, reload }: Props) {
   const page = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
+  const deck = useRef<SwiperDeck | null>(null);
   const tiles = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [editing, setEditing] = useState<SavedQr | 'new' | null>(null);
   const [viewing, setViewing] = useState<SavedQr | null>(null);
   const [deleting, setDeleting] = useState<SavedQr | null>(null);
   const [error, setError] = useState('');
-  /** A card to jump to once it is on screen, after adding it. */
+  const [leaving, setLeaving] = useState('');
+  const [saved, setSaved] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  /** A card to move to once it is in the deck, after adding it. */
   const [target, setTarget] = useState('');
 
   const current = qrs[Math.min(index, qrs.length - 1)] as SavedQr | undefined;
 
-  const onScroll = useCallback(() => {
-    if (track.current) setIndex(centredCard(track.current));
-  }, []);
-
-  useLayoutEffect(() => {
+  useEffect(() => {
+    const swiper = deck.current;
+    if (!swiper || swiper.destroyed) return;
+    swiper.update();
     const at = qrs.findIndex((q) => q.id === target);
     if (at >= 0) {
-      scrollToMiddle(track.current, at, 'instant');
+      swiper.slideTo(at);
       setTarget('');
     }
-    onScroll();
-  }, [qrs, target, onScroll]);
+    setIndex(swiper.activeIndex);
+  }, [qrs, target]);
 
   // Keep the current bank's tile in view when there are many.
-  useEffect(() => scrollToMiddle(tiles.current, index, 'smooth'), [index]);
+  useEffect(() => {
+    const row = tiles.current;
+    const tile = row?.children[index] as HTMLElement | undefined;
+    if (!row || !tile) return;
+    row.scrollTo({
+      left: tile.offsetLeft - (row.clientWidth - tile.offsetWidth) / 2,
+      behavior: 'smooth',
+    });
+  }, [index, qrs.length]);
 
   async function remove(qr: SavedQr) {
+    setLeaving(qr.id);
     try {
+      await new Promise((done) => setTimeout(done, LEAVE_MS));
       await deleteQr(qr.id);
       await reload();
     } catch {
       setError('This QR could not be deleted. Try again.');
+    } finally {
+      setLeaving('');
+    }
+  }
+
+  async function download(qr: SavedQr) {
+    const provider = qrProvider(qr);
+    const info = qr.content ? parseQrPh(qr.content) : null;
+    setDownloading(true);
+    try {
+      const picture = await renderTemplate({
+        provider,
+        label: qr.label,
+        content: qr.content,
+        image: qr.image,
+        name: info?.name,
+        amount: info?.amount,
+      });
+      setSaved((await saveImage(picture, templateFileName(provider, qr.label))) ?? '');
+    } catch (e) {
+      setError(`This QR could not be downloaded. ${e instanceof Error ? e.message : ''}`.trim());
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -138,11 +135,13 @@ export function Home({ qrs, reload }: Props) {
             </section>
           ) : (
             <>
-              <div ref={track} className="cards" onScroll={onScroll} role="group" aria-label="Your QRs">
-                {qrs.map((qr) => (
-                  <QrCard key={qr.id} qr={qr} />
-                ))}
-              </div>
+              <Deck
+                qrs={qrs}
+                current={current}
+                leaving={leaving}
+                deck={deck}
+                onMove={setIndex}
+              />
 
               {qrs.length > 1 && (
                 <div ref={tiles} className="tiles" role="group" aria-label="Go to a QR">
@@ -153,7 +152,7 @@ export function Home({ qrs, reload }: Props) {
                       className="tile"
                       aria-label={qrTitle(qr)}
                       aria-current={qr === current}
-                      onClick={() => scrollToMiddle(track.current, i, 'smooth')}
+                      onClick={() => deck.current?.slideTo(i)}
                     >
                       <Mark provider={qrProvider(qr)} />
                     </button>
@@ -165,6 +164,10 @@ export function Home({ qrs, reload }: Props) {
                 <button type="button" onClick={() => setEditing(current)}>
                   <IonIcon icon={createOutline} aria-hidden="true" />
                   Change
+                </button>
+                <button type="button" disabled={downloading} onClick={() => download(current)}>
+                  <IonIcon icon={downloadOutline} aria-hidden="true" />
+                  Download
                 </button>
                 <button type="button" onClick={() => setViewing(current)}>
                   <IonIcon icon={imageOutline} aria-hidden="true" />
@@ -225,6 +228,15 @@ export function Home({ qrs, reload }: Props) {
           { text: 'Cancel', role: 'cancel' },
         ]}
         onDidDismiss={() => setDeleting(null)}
+      />
+
+      <IonToast
+        isOpen={saved !== ''}
+        message={saved}
+        duration={2500}
+        position="top"
+        icon={downloadOutline}
+        onDidDismiss={() => setSaved('')}
       />
 
       <IonAlert

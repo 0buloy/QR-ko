@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { Swiper as SwiperDeck } from 'swiper';
+import { EffectCards } from 'swiper/modules';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import 'swiper/css';
+import 'swiper/css/effect-cards';
+import { Picture, SharpQr, qrProvider, qrTitle } from '../components';
+import { expiryState } from '../lib/expiry';
+import { parseQrPh } from '../lib/qrph';
+import type { SavedQr } from '../lib/store';
+
+/** One QR, laid out like the standee on a shop counter. */
+function QrCard({ qr, leaving }: { qr: SavedQr; leaving: boolean }) {
+  const provider = qrProvider(qr);
+  const info = useMemo(() => (qr.content ? parseQrPh(qr.content) : null), [qr.content]);
+  const expiry = expiryState(qr.expiresOn);
+  return (
+    <article
+      className={leaving ? 'card card-leaving' : 'card'}
+      aria-label={qrTitle(qr)}
+      style={{ background: provider.color, color: provider.on }}
+    >
+      <h2>{provider.name}</h2>
+      <p className="card-label">{qr.label || 'Scan to pay me'}</p>
+      <div className="card-qr">
+        {qr.content ? (
+          <SharpQr content={qr.content} />
+        ) : (
+          <Picture image={qr.image} alt={`Your ${qrTitle(qr)} QR`} />
+        )}
+      </div>
+      {info?.name && <p className="card-name">{info.name}</p>}
+      {info?.amount && <p className="card-amount">₱{info.amount}</p>}
+      {expiry.level !== 'none' && (
+        <p className={`card-expiry card-expiry-${expiry.level}`}>
+          {expiry.level === 'expired' ? 'Expired. Get a new one, then tap Change.' : expiry.text}
+        </p>
+      )}
+    </article>
+  );
+}
+
+interface Props {
+  qrs: SavedQr[];
+  current: SavedQr;
+  /** Id of the card being deleted, while it animates away. */
+  leaving: string;
+  deck: RefObject<SwiperDeck | null>;
+  onMove: (index: number) => void;
+}
+
+/** Overlapping cards you swipe through, one bank each. */
+export function Deck({ qrs, current, leaving, deck, onMove }: Props) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  // Swiper loses the cards' positions if it measures them while they are hidden,
+  // which happens at startup and on the other tab. So its own resize handling is
+  // off, and it is told to measure only when the deck has a width.
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === 0) return;
+      setVisible(true);
+      deck.current?.update();
+    });
+    observer.observe(holder.current!);
+    return () => observer.disconnect();
+  }, [deck]);
+
+  return (
+    <div ref={holder} className="deck">
+      {visible && (
+        <Swiper
+          modules={[EffectCards]}
+          effect="cards"
+          cardsEffect={{ perSlideOffset: 9, perSlideRotate: 3, slideShadows: false }}
+          speed={420}
+          resizeObserver={false}
+          updateOnWindowResize={false}
+          initialSlide={qrs.indexOf(current)}
+          onSwiper={(swiper) => (deck.current = swiper)}
+          onSlideChange={(swiper) => onMove(swiper.activeIndex)}
+          role="group"
+          aria-label="Your QRs"
+        >
+          {qrs.map((qr) => (
+            <SwiperSlide key={qr.id} aria-hidden={qr !== current}>
+              <QrCard qr={qr} leaving={qr.id === leaving} />
+            </SwiperSlide>
+          ))}
+        </Swiper>
+      )}
+    </div>
+  );
+}

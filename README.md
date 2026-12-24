@@ -3,7 +3,8 @@
 A phone app that keeps all your bank and e-wallet receive QRs in one place. Open it, swipe to the bank you want, and let the other person scan.
 
 - **Add** a QR from a screenshot or photo. The app reads the QR and fills in the bank for you.
-- **Swipe** between QR cards on the home screen, or tap a bank's tile to jump to it.
+- **Swipe** through the overlapping QR cards on the home screen, or tap a bank's tile to jump to it.
+- **Download** a QR as a picture in QR ko's own design, ready to send or print. On Android it goes to the gallery, in an album called QR ko.
 - **Original** shows the picture you uploaded.
 - **Change** the picture, bank, name or expiry date at any time.
 - **Delete** a QR you no longer use.
@@ -11,7 +12,7 @@ A phone app that keeps all your bank and e-wallet receive QRs in one place. Open
 
 QRs are stored only in the app on your phone. The app has no account, server or tracking, and works offline. Android's own backup may include the app's data if you have it turned on.
 
-It has an iOS look on every phone, built with [Ionic](https://ionicframework.com) and React, and [Capacitor](https://capacitorjs.com) turns it into an Android app.
+It has an iOS look on every phone, built with [Ionic](https://ionicframework.com), React and [Swiper](https://swiperjs.com), and [Capacitor](https://capacitorjs.com) turns it into an Android app.
 
 ## Run it
 
@@ -37,6 +38,10 @@ The app is then at `android/app/build/outputs/apk/debug/app-debug.apk`.
 ## iPhone
 
 Host the `dist/` folder on any HTTPS site, open it in Safari, then choose Share and **Add to Home Screen**. It works offline after the first visit.
+
+## The download design
+
+`src/lib/template.ts` draws the picture. The QR in it is redrawn from the original's content, so it scans the same.
 
 ## Updating the bank list
 
