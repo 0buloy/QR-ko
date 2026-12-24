@@ -7,9 +7,12 @@ import { App } from './App';
 import { currentPath } from './lib/router';
 
 if (Capacitor.isNativePlatform()) {
-  // Android back button: go back a screen, or leave the app from the home screen.
+  // Android back button: close an open dialog, go back a screen, or leave the
+  // app from the home screen.
   void NativeApp.addListener('backButton', () => {
-    if (currentPath() === '/') void NativeApp.minimizeApp();
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (dialog) dialog.close();
+    else if (currentPath() === '/') void NativeApp.minimizeApp();
     else window.history.back();
   });
 } else {
